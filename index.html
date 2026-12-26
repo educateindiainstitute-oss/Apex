@@ -178,12 +178,26 @@
     <div class="max-w-[1600px] mx-auto mt-2 flex flex-wrap items-center justify-between gap-2 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3 py-1.5">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="text-[10px] font-black uppercase tracking-wider text-amber-400">PYQ Vault:</span>
-        <select id="vaultCollegeSelect" class="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs font-semibold text-zinc-200 focus:outline-none focus:border-amber-500">
-          <option value="deoghar" selected>AIIMS Deoghar</option>
-          <option value="delhi">AIIMS Delhi</option>
-          <option value="kalyani">AIIMS Kalyani</option>
-          <option value="patna">AIIMS Patna</option>
-        </select>
+                        <div id="vaultCollegeWrap" class="relative">
+          <button id="vaultCollegeBtn" type="button" class="flex items-center gap-1.5 bg-zinc-950 border border-zinc-800 hover:border-amber-500/60 rounded-lg px-2.5 py-1 text-xs font-semibold text-zinc-200 transition">
+            <span id="vaultCollegeLabel">AIIMS Deoghar</span>
+            <span class="text-[10px] text-zinc-400">▾</span>
+          </button>
+          <div id="vaultCollegeMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl p-2.5 z-50 space-y-2">
+            <div class="flex items-center gap-1">
+              <button id="vaultSelectAllBtn" type="button" class="flex-1 py-1 rounded-lg text-[10px] font-black bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40">All (22)</button>
+              <button id="vaultSelectActiveBtn" type="button" class="flex-1 py-1 rounded-lg text-[10px] font-black bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30">Active (5)</button>
+              <button id="vaultSelectDeogharBtn" type="button" class="flex-1 py-1 rounded-lg text-[10px] font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-300">Only Deoghar</button>
+            </div>
+            <input id="vaultCollegeSearch" type="text" placeholder="Filter AIIMS..." class="w-full px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+            <div id="vaultCollegeList" class="max-h-56 overflow-y-auto space-y-0.5 pr-1"></div>
+            <button id="vaultCollegeApplyBtn" type="button" class="w-full py-1.5 rounded-lg text-[11px] font-black bg-amber-500 hover:bg-amber-400 text-zinc-950 transition">
+              Apply &amp; Load Selected
+            </button>
+          </div>
+        </div>
+
+
         <select id="vaultSubjectSelect" class="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-500">
           <option value="ANATOMY|anatomy">1st Prof • Anatomy</option>
           <option value="PHYSIOLOGY|physiology">1st Prof • Physiology</option>
@@ -775,8 +789,11 @@
       geminiKey: localStorage.getItem("apex_gemini_key") || "",
       geminiModel: localStorage.getItem("apex_gemini_model") || "gemini-3.5-flash-lite",
       lastActivityMs: Date.now(),
-      vault: {
+            vault: {
         college: "deoghar",
+        colleges: ["deoghar"],
+        collegeMatchedKeys: {},
+        profCounts: {},
         subjectKey: "OPHTHALMOLOGY",
         matchedKey: "OPHTHAL",
         bridgeSlug: "ophthalmology",
@@ -787,6 +804,7 @@
         medpyqPermissionDenied: false,
         loaded: false
       },
+
       bookmarks: {},
       profile: {
         xp: 0, level: 1, streak: 1,
@@ -837,7 +855,13 @@
       voiceToggleBtn: $("voiceToggleBtn"), voiceDot: $("voiceDot"), voiceSpeedSelect: $("voiceSpeedSelect"),
       wakeLockBtn: $("wakeLockBtn"), wakeLockDot: $("wakeLockDot"), wakeLockLabel: $("wakeLockLabel"),
       testAlarmHudBtn: $("testAlarmHudBtn"), openSettingsBtn: $("openSettingsBtn"),
-      vaultCollegeSelect: $("vaultCollegeSelect"), vaultSubjectSelect: $("vaultSubjectSelect"),
+            vaultCollegeWrap: $("vaultCollegeWrap"), vaultCollegeBtn: $("vaultCollegeBtn"),
+      vaultCollegeLabel: $("vaultCollegeLabel"), vaultCollegeMenu: $("vaultCollegeMenu"),
+      vaultSelectAllBtn: $("vaultSelectAllBtn"), vaultSelectActiveBtn: $("vaultSelectActiveBtn"),
+      vaultSelectDeogharBtn: $("vaultSelectDeogharBtn"), vaultCollegeSearch: $("vaultCollegeSearch"),
+      vaultCollegeList: $("vaultCollegeList"), vaultCollegeApplyBtn: $("vaultCollegeApplyBtn"),
+      vaultSubjectSelect: $("vaultSubjectSelect"),
+
       syncVaultBtn: $("syncVaultBtn"), exportTxtBtn: $("exportTxtBtn"), exportTxtSolBtn: $("exportTxtSolBtn"),
       quickMedpyqAuthBtn: $("quickMedpyqAuthBtn"), vaultStatusText: $("vaultStatusText"),
       navTabs: document.querySelectorAll(".nav-tab"), tabPanels: document.querySelectorAll(".tab-panel"),
@@ -1114,7 +1138,348 @@
     // =========================================================================
     // 5. FULL 19-SUBJECT PROFS + ALL 4 MEDPYQ EXAMS LOADER + MULTI-PART .TXT EXPORT
     // =========================================================================
+        const AIIMS_INSTITUTES = [
+      { id: "deoghar", name: "AIIMS Deoghar", active: true },
+      { id: "delhi", name: "AIIMS Delhi", active: true },
+      { id: "kalyani", name: "AIIMS Kalyani", active: true },
+      { id: "patna", name: "AIIMS Patna", active: true },
+      { id: "bibinagar", name: "AIIMS Bibinagar", active: true },
+      { id: "awantipora", name: "AIIMS Awantipora", active: false },
+      { id: "bathinda", name: "AIIMS Bathinda", active: false },
+      { id: "bhopal", name: "AIIMS Bhopal", active: false },
+      { id: "bhubaneswar", name: "AIIMS Bhubaneswar", active: false },
+      { id: "bilaspur", name: "AIIMS Bilaspur", active: false },
+      { id: "darbhanga", name: "AIIMS Darbhanga", active: false },
+      { id: "gorakhpur", name: "AIIMS Gorakhpur", active: false },
+      { id: "guwahati", name: "AIIMS Guwahati", active: false },
+      { id: "jodhpur", name: "AIIMS Jodhpur", active: false },
+      { id: "madurai", name: "AIIMS Madurai", active: false },
+      { id: "mangalagiri", name: "AIIMS Mangalagiri", active: false },
+      { id: "nagpur", name: "AIIMS Nagpur", active: false },
+      { id: "raebareli", name: "AIIMS Raebareli", active: false },
+      { id: "raipur", name: "AIIMS Raipur", active: false },
+      { id: "rajkot", name: "AIIMS Rajkot", active: false },
+      { id: "rishikesh", name: "AIIMS Rishikesh", active: false },
+      { id: "vijayawada", name: "AIIMS Vijayawada", active: false }
+    ];
+
+    let selectedCollegesSet = new Set(["deoghar"]);
+
+    function renderCollegeChecklist(filterText = "") {
+      if (!el.vaultCollegeList) return;
+      const q = filterText.trim().toLowerCase();
+      const filtered = AIIMS_INSTITUTES.filter(i => !q || i.name.toLowerCase().includes(q) || i.id.includes(q));
+      el.vaultCollegeList.innerHTML = filtered.map(inst => `
+        <label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-800 cursor-pointer">
+          <span class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" value="${inst.id}" ${selectedCollegesSet.has(inst.id) ? "checked" : ""} class="vault-college-chk accent-emerald-500 w-3.5 h-3.5 shrink-0" />
+            <span class="text-xs text-zinc-200 truncate">${escapeHtml(inst.name)}</span>
+          </span>
+          ${inst.active ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Live on Portal"></span>` : ""}
+        </label>`).join("") || `<div class="text-[11px] text-zinc-500 text-center py-2">No AIIMS match</div>`;
+
+      el.vaultCollegeList.querySelectorAll(".vault-college-chk").forEach(chk => {
+        chk.addEventListener("change", () => {
+          if (chk.checked) selectedCollegesSet.add(chk.value);
+          else if (selectedCollegesSet.size > 1) selectedCollegesSet.delete(chk.value);
+          else {
+            chk.checked = true;
+            showToast("Keep at least 1 AIIMS selected.", "warning");
+          }
+          updateCollegeSelectorLabel();
+        });
+      });
+
+      if (el.vaultSelectAllBtn) el.vaultSelectAllBtn.textContent = `All (${AIIMS_INSTITUTES.length})`;
+      const activeCount = AIIMS_INSTITUTES.filter(i => i.active).length;
+      if (el.vaultSelectActiveBtn) el.vaultSelectActiveBtn.textContent = `Active (${activeCount})`;
+    }
+
+    function getSelectedColleges() {
+      const arr = AIIMS_INSTITUTES.map(i => i.id).filter(id => selectedCollegesSet.has(id));
+      return arr.length ? arr : ["deoghar"];
+    }
+
+    function updateCollegeSelectorLabel() {
+      if (!el.vaultCollegeLabel) return;
+      const cols = getSelectedColleges();
+      if (cols.length === AIIMS_INSTITUTES.length) {
+        el.vaultCollegeLabel.textContent = `All AIIMS (${cols.length})`;
+      } else if (cols.length === 1) {
+        const found = AIIMS_INSTITUTES.find(i => i.id === cols[0]);
+        el.vaultCollegeLabel.textContent = found ? found.name : `AIIMS ${cols[0]}`;
+      } else if (cols.length <= 3) {
+        el.vaultCollegeLabel.textContent = cols.map(c => c.slice(0, 3).toUpperCase()).join("+");
+      } else {
+        el.vaultCollegeLabel.textContent = `${cols.length} AIIMS Selected`;
+      }
+    }
+
+    async function discoverExtraCollegesFromRTDB() {
+      const snap = await get(ref(db, "bank_meta")).catch(() => null);
+      if (!snap?.exists()) return;
+      const remoteCols = Object.keys(snap.val() || {});
+      let changed = false;
+      remoteCols.forEach(rawId => {
+        const id = rawId.toLowerCase().trim();
+        const existing = AIIMS_INSTITUTES.find(i => i.id === id);
+        if (existing) {
+          if (!existing.active) { existing.active = true; changed = true; }
+        } else {
+          AIIMS_INSTITUTES.push({ id, name: `AIIMS ${id[0].toUpperCase() + id.slice(1)}`, active: true });
+          changed = true;
+        }
+      });
+      if (changed) {
+        renderCollegeChecklist(el.vaultCollegeSearch?.value || "");
+        updateCollegeSelectorLabel();
+      }
+    }
+
     async function loadActiveSubjectVault(forceRefresh = false) {
+      if (!state.user) return;
+      await discoverExtraCollegesFromRTDB();
+
+      const colleges = getSelectedColleges();
+      const isAll = colleges.length === AIIMS_INSTITUTES.length;
+      const sortedCols = [...colleges].sort();
+      const collegeSlug = isAll ? `all_${colleges.length}` : sortedCols.join("_");
+      const collegeDisplay = isAll ? `ALL AIIMS (${colleges.length})` : (colleges.length <= 3 ? colleges.map(c => c.toUpperCase()).join("+") : `${colleges.length} AIIMS`);
+
+      const [subjectKey, bridgeSlug] = el.vaultSubjectSelect.value.split("|");
+      const aliases = SUBJECT_ALIASES[subjectKey] || [subjectKey, subjectKey.toLowerCase()];
+
+      state.vault.colleges = colleges;
+      state.vault.college = collegeDisplay;
+      state.vault.subjectKey = subjectKey;
+      state.vault.bridgeSlug = bridgeSlug;
+      el.vaultStatusText.textContent = `Loading ${collegeDisplay} / ${subjectKey} + All 4 MedPYQ Exams...`;
+
+      try {
+        await ensureMedPYQAuth();
+
+        const collegeMeta = {};
+        await Promise.all(colleges.map(async (col) => {
+          let mKey = aliases[0], ver = 1;
+          const colMetaSnap = await get(ref(db, `bank_meta/${col}`)).catch(() => null);
+          if (colMetaSnap?.exists()) {
+            const metaObj = colMetaSnap.val() || {};
+            for (const k of aliases) {
+              if (metaObj[k]?.version !== undefined) { mKey = k; ver = Number(metaObj[k].version || 1); break; }
+            }
+          } else if (colMetaSnap === null) {
+            for (const k of aliases) {
+              const mSnap = await get(ref(db, `bank_meta/${col}/${k}/version`)).catch(() => null);
+              if (mSnap?.exists()) { mKey = k; ver = Number(mSnap.val() || 1); break; }
+            }
+          }
+          collegeMeta[col] = { matchedKey: mKey, ver };
+        }));
+
+        const remoteVerSig = sortedCols.map(c => `${c}:${collegeMeta[c].ver}`).join("|");
+        const cacheKey = `full_vault_v10_${collegeSlug}_${subjectKey}`;
+        const cached = !forceRefresh ? await idbGet(cacheKey) : null;
+
+        let qnaData = [], curriculumData = [], collegeMatchedKeys = {}, profCounts = {};
+        let pgCache = {}, pgCounts = { "neet-pg": 0, inicet: 0, "upsc-cms": 0, fmge: 0 };
+        let medpyqDenied = false;
+        const pgErrors = {};
+
+        const hasValidPgCache =
+          cached &&
+          Object.keys(cached.pgCache || {}).length > 0 &&
+          typeof cached.pgCounts?.fmge === "number" &&
+          cached.pgCounts.fmge > 0;
+
+        if (cached && cached.verSig === remoteVerSig && cached.qnaData?.length && hasValidPgCache) {
+          qnaData = cached.qnaData;
+          curriculumData = cached.curriculumData || [];
+          collegeMatchedKeys = cached.collegeMatchedKeys || {};
+          profCounts = cached.profCounts || {};
+          pgCache = cached.pgCache || {};
+          pgCounts = cached.pgCounts || pgCounts;
+        } else {
+          // 1. Load Prof PYQs for all selected AIIMS colleges in parallel
+          const perCollegeResults = await Promise.all(colleges.map(async (col) => {
+            let bank = null;
+            let mKey = collegeMeta[col].matchedKey;
+
+            for (const k of [mKey, ...aliases.filter(a => a !== mKey)]) {
+              const bSnap = await get(ref(db, `question_banks/${col}/${k}`)).catch(() => null);
+              if (bSnap && bSnap.exists()) { bank = bSnap.val(); mKey = k; break; }
+            }
+            if (!bank && colleges.length <= 2) {
+              for (const k of aliases) {
+                try {
+                  const res = await fetch(`${k.toLowerCase()}_aiims_${col}_data.json`);
+                  if (res.ok) { bank = await res.json(); mKey = k.toUpperCase(); break; }
+                } catch (_) {}
+              }
+            }
+
+            bank = bank || {};
+            const rawQna = Array.isArray(bank)
+              ? bank
+              : (Array.isArray(bank.qnaData) ? bank.qnaData : Object.values(bank.qnaData || {}));
+            const rawCurr = Array.isArray(bank.curriculumData)
+              ? bank.curriculumData
+              : Object.values(bank.curriculumData || {});
+
+            const taggedQna = rawQna.filter(Boolean).map(q => ({
+              ...q,
+              _college: col,
+              _matchedKey: mKey
+            }));
+            return { col, mKey, taggedQna, rawCurr };
+          }));
+
+          const seenChapters = new Set();
+          perCollegeResults.forEach(({ col, mKey, taggedQna, rawCurr }) => {
+            collegeMatchedKeys[col] = mKey;
+            profCounts[col] = taggedQna.length;
+            qnaData.push(...taggedQna);
+            rawCurr.forEach(item => {
+              const list = typeof item === "string"
+                ? [item]
+                : (item && Array.isArray(item.chapters) ? item.chapters.map(String) : []);
+              list.forEach(ch => {
+                const key = ch.trim().toLowerCase();
+                if (key && !seenChapters.has(key)) {
+                  seenChapters.add(key);
+                  curriculumData.push(ch.trim());
+                }
+              });
+            });
+          });
+
+          // 2. Load all 4 MedPYQ PG exams (NEET-PG, INI-CET, UPSC-CMS, FMGE)
+          const BRIDGE_SLUG_ALIASES = {
+            ophthalmology: ["ophthalmology", "ophthal"],
+            cfm: ["cfm", "psm", "community-medicine", "community_medicine"],
+            fmt: ["fmt", "forensic-medicine", "forensic_medicine", "forensic"],
+            obg: ["obg", "obgy", "obgyn", "obs-gynae", "obstetrics-gynaecology"],
+            paediatrics: ["paediatrics", "pediatrics", "peds"],
+            orthopaedics: ["orthopaedics", "orthopedics", "ortho"],
+            anaesthesia: ["anaesthesia", "anesthesia"],
+            dermatology: ["dermatology", "derma"],
+            radiology: ["radiology", "radio"],
+            psychiatry: ["psychiatry", "psych"],
+            pharmacology: ["pharmacology", "pharma"],
+            pathology: ["pathology", "patho"],
+            microbiology: ["microbiology", "micro"],
+            biochemistry: ["biochemistry", "biochem"],
+            physiology: ["physiology", "physio"],
+            anatomy: ["anatomy", "anat"],
+            medicine: ["medicine", "med"],
+            surgery: ["surgery", "surg"],
+            ent: ["ent"]
+          };
+
+          const slugCandidates = [...new Set([
+            bridgeSlug,
+            ...(BRIDGE_SLUG_ALIASES[bridgeSlug] || []),
+            subjectKey.toLowerCase()
+          ])];
+
+          const pgExams = [
+            { key: "neet-pg", pfx: "N", label: "NEET-PG" },
+            { key: "inicet", pfx: "IN", label: "INI-CET" },
+            { key: "upsc-cms", pfx: "CMS", label: "UPSC-CMS" },
+            { key: "fmge", pfx: "F", label: "FMGE" }
+          ];
+
+          await Promise.all(pgExams.map(async ({ key: ex, pfx, label }) => {
+            for (const slug of slugCandidates) {
+              const path = `question_banks/${ex}/${slug}`;
+              try {
+                const snap = await get(ref(medpyqDb, path));
+                if (!snap.exists()) continue;
+                const raw = snap.val();
+                const arr = (Array.isArray(raw) ? raw : Object.values(raw || {})).filter(Boolean);
+                if (!arr.length) continue;
+
+                pgCounts[ex] = arr.length;
+                arr.forEach((item, idx) => {
+                  const qid = String(item.q || `${pfx}${idx + 1}`).trim();
+                  const rawTopic = item.topic ?? item.subject ?? "";
+                  const topicStr = Array.isArray(rawTopic) ? rawTopic.join(", ") : String(rawTopic || "");
+                  pgCache[`${ex}_${qid}`] = {
+                    q: qid,
+                    examKey: ex,
+                    exam: `${item.exam || label} ${item.year_paper || ""}`.trim(),
+                    topic: topicStr,
+                    stem: String(item.stem || ""),
+                    img: String(item.img || ""),
+                    options: Array.isArray(item.options) ? item.options.map(String) : [],
+                    ans_key: String(item.ans_key || ""),
+                    explanation: String(item.explanation || "")
+                  };
+                });
+                console.info(`[MedPYQ] Loaded ${arr.length} ${label} Qs from ${path}`);
+                break;
+              } catch (err) {
+                pgErrors[ex] = err.message || String(err);
+                console.error(`[MedPYQ] Error reading ${path}:`, err);
+                if (String(err.message || "").toLowerCase().includes("permission")) medpyqDenied = true;
+                break;
+              }
+            }
+          }));
+
+          if (!medpyqDenied && Object.keys(pgErrors).length === 0) {
+            await idbSet(cacheKey, {
+              verSig: remoteVerSig,
+              collegeMatchedKeys,
+              profCounts,
+              qnaData,
+              curriculumData,
+              pgCache,
+              pgCounts
+            });
+          }
+        }
+
+        const primaryMatchedKey = collegeMatchedKeys[colleges[0]] || aliases[0];
+        state.vault = {
+          ...state.vault,
+          colleges,
+          college: collegeDisplay,
+          matchedKey: primaryMatchedKey,
+          collegeMatchedKeys,
+          profCounts,
+          qnaData,
+          curriculumData,
+          pgCache,
+          pgCounts,
+          medpyqPermissionDenied: medpyqDenied,
+          loaded: true
+        };
+        await mergeCurriculumIntoSyllabus(subjectKey, curriculumData, qnaData);
+
+        const totalPG = Object.keys(pgCache).length;
+        el.quickMedpyqAuthBtn.classList.toggle("hidden", !medpyqDenied && Boolean(medpyqAuth.currentUser));
+
+        const nonEmptyCols = colleges.filter(c => (profCounts[c] || 0) > 0);
+        const profBreakdown = colleges.length === 1
+          ? `(${colleges[0].toUpperCase()} • ${primaryMatchedKey})`
+          : (nonEmptyCols.length
+              ? `[${nonEmptyCols.map(c => `${c.slice(0, 3).toUpperCase()}:${profCounts[c]}`).join(" | ")}]`
+              : `(0 in ${colleges.length} AIIMS)`);
+        const pgBreakdown = `[NEET:${pgCounts["neet-pg"]} | INI:${pgCounts.inicet} | CMS:${pgCounts["upsc-cms"]} | FMGE:${pgCounts.fmge}]`;
+
+        if (medpyqDenied) {
+          const deniedExams = Object.keys(pgErrors).join(", ") || "MedPYQ";
+          el.vaultStatusText.textContent = `✓ ${qnaData.length} Prof ${profBreakdown} • ${totalPG} MedPYQ ${pgBreakdown} • 🔒 Denied: ${deniedExams}`;
+        } else {
+          el.vaultStatusText.textContent = `✓ ${qnaData.length} Prof ${profBreakdown} • ${totalPG} MedPYQ ${pgBreakdown}`;
+        }
+        showToast(`Synced ${qnaData.length} Prof (${collegeDisplay}) + ${totalPG} MedPYQ Qs`, medpyqDenied ? "warning" : "success");
+      } catch (err) {
+        el.vaultStatusText.textContent = `Error loading ${subjectKey}`;
+        showToast(`Vault load failed: ${err.message}`, "error");
+      }
+    }
+
       if (!state.user) return;
       const college = el.vaultCollegeSelect.value;
       const [subjectKey, bridgeSlug] = el.vaultSubjectSelect.value.split("|");
@@ -1273,7 +1638,10 @@
     }
 
     async function exportAllPYQsToTxt(includeSolutions = false) {
-      const { college, subjectKey, matchedKey, qnaData, pgCache, pgCounts } = state.vault;
+            const { colleges, collegeMatchedKeys, profCounts, subjectKey, matchedKey, qnaData, pgCache, pgCounts } = state.vault;
+      const selectedCols = colleges?.length ? colleges : ["deoghar"];
+      const colsWithQs = selectedCols.filter(c => (profCounts?.[c] || 0) > 0);
+      const colsToFetchAnswers = colsWithQs.length ? colsWithQs : selectedCols;
       const profList = Array.isArray(qnaData) ? qnaData : [];
       const pgList = Object.values(pgCache || {});
 
@@ -1282,19 +1650,22 @@
         return;
       }
 
-      let profAnswersMap = {};
+      const profAnswersByCollege = {};
       if (includeSolutions) {
-        showToast("Fetching Prof solutions from Firebase...", "info");
-        const key = matchedKey || subjectKey;
-        const [a1, a2] = await Promise.all([
-          get(ref(db, `answers/${college}/${key}`)).catch(() => null),
-          key !== subjectKey ? get(ref(db, `answers/${college}/${subjectKey}`)).catch(() => null) : Promise.resolve(null)
-        ]);
-        profAnswersMap = { ...(a2?.val() || {}), ...(a1?.val() || {}) };
+        showToast(`Fetching Prof solutions for ${colsToFetchAnswers.length} AIIMS...`, "info");
+        await Promise.all(colsToFetchAnswers.map(async (col) => {
+          const key = collegeMatchedKeys?.[col] || matchedKey || subjectKey;
+          const [a1, a2] = await Promise.all([
+            get(ref(db, `answers/${col}/${key}`)).catch(() => null),
+            key !== subjectKey ? get(ref(db, `answers/${col}/${subjectKey}`)).catch(() => null) : Promise.resolve(null)
+          ]);
+          profAnswersByCollege[col] = { ...(a2?.val() || {}), ...(a1?.val() || {}) };
+        }));
       }
 
       const getProfSol = (q) => {
-        const raw = profAnswersMap?.[q.q]?.text || q.explanation || q.answer || "";
+        const col = q._college || selectedCols[0];
+        const raw = profAnswersByCollege?.[col]?.[q.q]?.text || q.explanation || q.answer || "";
         return raw ? stripHtml(raw) : "";
       };
 
@@ -1304,7 +1675,7 @@
 
       lines.push(sep);
       lines.push(`APEX MENTOR — ${includeSolutions ? "PYQs + SOLUTIONS" : "QUESTIONS ONLY"} EXPORT`);
-      lines.push(`Subject: ${subjectKey} (${matchedKey || subjectKey}) | College: AIIMS ${college.toUpperCase()}`);
+      lines.push(`Subject: ${subjectKey} | Colleges: ${colsToFetchAnswers.map(c => "AIIMS " + c.toUpperCase()).join(", ")}`);
       lines.push(`Exported: ${new Date().toLocaleString()}`);
       lines.push(`Totals: ${profList.length} Prof PYQs | ${pgList.length} MedPYQ PG Qs [NEET:${pgCounts["neet-pg"] || 0}, INI:${pgCounts.inicet || 0}, CMS:${pgCounts["upsc-cms"] || 0}, FMGE:${pgCounts.fmge || 0}]`);
       lines.push(sep);
@@ -1316,7 +1687,8 @@
       profTheory.forEach((q, idx) => {
         const ch = Array.isArray(q.chapter) ? q.chapter.join(" / ") : (q.chapter || "General");
         const batch = Array.isArray(q.examBatch) ? q.examBatch.join(", ") : (q.examBatch || "");
-        lines.push(`${idx + 1}. [${q.q}] (${ch}${batch ? " | " + batch : ""})`);
+        const colTag = q._college ? `AIIMS ${q._college.toUpperCase()} | ` : "";
+        lines.push(`${idx + 1}. [${colTag}${q.q}] (${ch}${batch ? " | " + batch : ""})`);
         lines.push(`   ${stripHtml(q.stem)}`);
         if (includeSolutions) {
           const sol = getProfSol(q);
@@ -1332,7 +1704,8 @@
       profMcq.forEach((q, idx) => {
         const ch = Array.isArray(q.chapter) ? q.chapter.join(" / ") : (q.chapter || "General");
         const batch = Array.isArray(q.examBatch) ? q.examBatch.join(", ") : (q.examBatch || "");
-        lines.push(`${idx + 1}. [${q.q}] (${ch}${batch ? " | " + batch : ""})`);
+        const colTag = q._college ? `AIIMS ${q._college.toUpperCase()} | ` : "";
+        lines.push(`${idx + 1}. [${colTag}${q.q}] (${ch}${batch ? " | " + batch : ""})`);
         lines.push(`   ${stripHtml(q.stem)}`);
         if (Array.isArray(q.options)) {
           q.options.forEach((opt, oi) => lines.push(`   ${String.fromCharCode(65 + oi)}) ${stripHtml(opt)}`));
@@ -1360,7 +1733,11 @@
       });
 
       const suffix = includeSolutions ? "WITH_SOLUTIONS" : "QS_ONLY";
-      const baseName = `${subjectKey.toLowerCase()}_aiims_${college}_${suffix}`;
+      const colSlug = selectedCols.length === AIIMS_INSTITUTES.length
+        ? "all_aiims"
+        : (selectedCols.length <= 3 ? selectedCols.join("_") : `${selectedCols.length}_aiims`);
+      const baseName = `${subjectKey.toLowerCase()}_${colSlug}_${suffix}`;
+
       const fullText = lines.join("\n");
       const MAX_BYTES = 950 * 1024;
       const enc = new TextEncoder();
@@ -1441,7 +1818,102 @@
       renderSyllabus();
     }
 
-    function buildSubjectPYQPromptContext(chapterFilter = "") {
+        function buildSubjectPYQPromptContext(chapterFilter = "") {
+      const { subjectKey, qnaData, pgCache, pgCounts } = state.vault;
+      if (!qnaData.length && !Object.keys(pgCache).length) return "No PYQ bank loaded yet.";
+
+      const chCounts = {};
+      qnaData.forEach(q => {
+        const chs = Array.isArray(q.chapter) ? q.chapter : [q.chapter || "General"];
+        chs.forEach(c => { chCounts[c] = (chCounts[c] || 0) + 1; });
+      });
+      const chapterSummary = Object.entries(chCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([ch, cnt]) => `${ch} (${cnt} Qs)`)
+        .join(", ");
+
+      const filtered = qnaData
+        .filter(q => !chapterFilter || JSON.stringify(q.chapter || "").toLowerCase().includes(chapterFilter.toLowerCase()))
+        .map(q => ({
+          id: q.q,
+          college: (q._college || "").toUpperCase(),
+          type: q.type || "Theory",
+          batch: Array.isArray(q.examBatch) ? q.examBatch.join("/") : (q.examBatch || ""),
+          stem: stripHtml(q.stem).slice(0, 170),
+          key: q.ans_key || ""
+        }));
+
+      const sampleAcrossColleges = (items, limit) => {
+        const buckets = {};
+        items.forEach(x => {
+          const k = x.college || "AIIMS";
+          if (!buckets[k]) buckets[k] = [];
+          buckets[k].push(x);
+        });
+        const keys = Object.keys(buckets);
+        const out = [];
+        let idx = 0;
+        while (out.length < limit && keys.some(k => idx < buckets[k].length)) {
+          for (const k of keys) {
+            if (idx < buckets[k].length && out.length < limit) out.push(buckets[k][idx]);
+          }
+          idx++;
+        }
+        return out;
+      };
+
+      const topTheory = sampleAcrossColleges(filtered.filter(x => x.type !== "MCQ"), 16);
+      const topMcq = sampleAcrossColleges(filtered.filter(x => x.type === "MCQ"), 8);
+
+      const allPG = Object.values(pgCache || {});
+      const matchingPG = chapterFilter
+        ? allPG.filter(p => (p.topic + " " + p.stem).toLowerCase().includes(chapterFilter.toLowerCase()))
+        : allPG;
+      const pool = matchingPG.length ? matchingPG : allPG;
+
+      const byExam = { "neet-pg": [], inicet: [], "upsc-cms": [], fmge: [] };
+      pool.forEach(p => {
+        const k = p.examKey || (String(p.q).startsWith("F") ? "fmge" : "neet-pg");
+        if (byExam[k]) byExam[k].push(p);
+      });
+      const sampledPG = [
+        ...byExam["neet-pg"].slice(0, 3),
+        ...byExam.inicet.slice(0, 3),
+        ...byExam["upsc-cms"].slice(0, 3),
+        ...byExam.fmge.slice(0, 3)
+      ];
+      const topPG = sampledPG.map(p =>
+        `- [${p.q} | ${p.exam} | ${p.topic || "PG"} | Key:${p.ans_key}] ${stripHtml(p.stem).slice(0, 150)}`
+      );
+
+      return [
+        `CHAPTER PYQ DISTRIBUTION (${subjectKey}): ${chapterSummary || "N/A"}`,
+        `MEDPYQ TOTALS: NEET-PG=${pgCounts["neet-pg"]}, INI-CET=${pgCounts.inicet}, UPSC-CMS=${pgCounts["upsc-cms"]}, FMGE=${pgCounts.fmge}`,
+        `PROF THEORY PYQs (${chapterFilter || "All Chapters"}):`,
+        ...topTheory.map(q => `- [${q.college ? q.college + " | " : ""}${q.id} | ${q.batch}] ${q.stem}`),
+        `PROF MCQs:`,
+        ...topMcq.map(q => `- [${q.college ? q.college + " | " : ""}${q.id} | Key:${q.key}] ${q.stem}`),
+        topPG.length ? `MEDPYQ PG STEMS:\n${topPG.join("\n")}` : ""
+      ].join("\n");
+    }
+
+    async function fetchGroundTruthAnswer(qId) {
+      if (!qId) return "";
+      const cleanId = String(qId).trim();
+      const matchedQ = (state.vault.qnaData || []).find(q => String(q.q) === cleanId);
+      const colsToCheck = matchedQ?._college
+        ? [matchedQ._college]
+        : (state.vault.colleges?.length ? state.vault.colleges : ["deoghar"]);
+
+      for (const col of colsToCheck) {
+        const key = state.vault.collegeMatchedKeys?.[col] || state.vault.matchedKey || state.vault.subjectKey;
+        const snap = await get(ref(db, `answers/${col}/${key}/${cleanId}/text`)).catch(() => null);
+        if (snap?.exists()) return stripHtml(snap.val()).slice(0, 2200);
+      }
+      return "";
+    }
+
       const { subjectKey, qnaData, pgCache, pgCounts } = state.vault;
       if (!qnaData.length && !Object.keys(pgCache).length) return "No PYQ bank loaded yet.";
 
@@ -2806,7 +3278,68 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
     el.syncVaultBtn.addEventListener("click", () => loadActiveSubjectVault(true));
     el.exportTxtBtn.addEventListener("click", () => exportAllPYQsToTxt(false));
     el.exportTxtSolBtn.addEventListener("click", () => exportAllPYQsToTxt(true));
-    el.vaultCollegeSelect.addEventListener("change", () => loadActiveSubjectVault(false));
+        (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("apex_selected_colleges") || "null");
+        if (Array.isArray(saved) && saved.length) {
+          selectedCollegesSet = new Set(saved);
+        }
+      } catch (_) {}
+      renderCollegeChecklist();
+      updateCollegeSelectorLabel();
+    })();
+
+    let lastLoadedCollegeKey = getSelectedColleges().join(",");
+    const applyCollegeSelection = () => {
+      el.vaultCollegeMenu.classList.add("hidden");
+      const cols = getSelectedColleges();
+      localStorage.setItem("apex_selected_colleges", JSON.stringify(cols));
+      updateCollegeSelectorLabel();
+      const nextKey = cols.join(",");
+      if (nextKey !== lastLoadedCollegeKey) {
+        lastLoadedCollegeKey = nextKey;
+        loadActiveSubjectVault(false);
+      }
+    };
+
+    el.vaultCollegeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      el.vaultCollegeMenu.classList.toggle("hidden");
+      if (!el.vaultCollegeMenu.classList.contains("hidden")) {
+        el.vaultCollegeSearch.value = "";
+        renderCollegeChecklist();
+        el.vaultCollegeSearch.focus();
+      }
+    });
+
+    el.vaultCollegeSearch.addEventListener("input", (e) => renderCollegeChecklist(e.target.value));
+
+    el.vaultSelectAllBtn.addEventListener("click", () => {
+      selectedCollegesSet = new Set(AIIMS_INSTITUTES.map(i => i.id));
+      renderCollegeChecklist(el.vaultCollegeSearch.value);
+      updateCollegeSelectorLabel();
+    });
+
+    el.vaultSelectActiveBtn.addEventListener("click", () => {
+      const actives = AIIMS_INSTITUTES.filter(i => i.active).map(i => i.id);
+      selectedCollegesSet = new Set(actives.length ? actives : ["deoghar"]);
+      renderCollegeChecklist(el.vaultCollegeSearch.value);
+      updateCollegeSelectorLabel();
+    });
+
+    el.vaultSelectDeogharBtn.addEventListener("click", () => {
+      selectedCollegesSet = new Set(["deoghar"]);
+      renderCollegeChecklist(el.vaultCollegeSearch.value);
+      updateCollegeSelectorLabel();
+    });
+
+    el.vaultCollegeApplyBtn.addEventListener("click", applyCollegeSelection);
+    document.addEventListener("click", (e) => {
+      if (!el.vaultCollegeMenu.classList.contains("hidden") && !el.vaultCollegeWrap.contains(e.target)) {
+        applyCollegeSelection();
+      }
+    });
+
     el.vaultSubjectSelect.addEventListener("change", () => loadActiveSubjectVault(false));
     el.navTabs.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
     window.addEventListener("resize", () => switchTab(state.activeTab));

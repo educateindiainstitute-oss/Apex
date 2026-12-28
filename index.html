@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -256,6 +257,10 @@
       <button type="button" data-tab="analytics" class="nav-tab shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold tracking-wide transition bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800">
         4. ANALYTICS &amp; LOG
       </button>
+      <button type="button" data-tab="lectures" class="nav-tab shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold tracking-wide transition bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800 flex items-center gap-1.5">
+        <span>5. LECTURES</span>
+        <span id="lecTodayBadge" class="hidden px-1.5 rounded-md text-[10px] font-mono bg-sky-500/20 text-sky-300">0</span>
+      </button>
     </div>
   </header>
 
@@ -271,6 +276,25 @@
 
       <!-- TAB 1: COMMAND -->
       <section id="tab-command" class="tab-panel space-y-5">
+
+        <!-- 0. TODAY'S LECTURES STRIP -->
+        <div id="todayLecturesCard" class="bg-zinc-900/90 border border-sky-500/30 rounded-2xl p-4 shadow-xl space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-widest text-sky-400">🏫 Today's Lectures</span>
+              <p id="todayLecturesDateText" class="text-[11px] text-zinc-400">Loading today's classes...</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="cmdUploadFileBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+                📎 Upload PDF / Img / DOCX
+              </button>
+              <button id="openLecturesTabBtn" type="button" class="px-3 py-1.5 rounded-lg text-[11px] font-black bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 transition">
+                Open Calendar →
+              </button>
+            </div>
+          </div>
+          <div id="todayLecturesList" class="space-y-1.5"></div>
+        </div>
 
         <!-- 1. UPCOMING EXAM DATE SHEET TIMELINE -->
         <div class="bg-zinc-900/90 border border-indigo-500/35 rounded-2xl p-4 shadow-xl space-y-3">
@@ -540,10 +564,110 @@
           <div id="analyticsLogList" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
         </div>
       </section>
+
+      <!-- TAB 5: LECTURE SCHEDULE (CALENDAR + SUBJECT-WISE + ATTENDANCE) -->
+      <section id="tab-lectures" class="tab-panel hidden space-y-4">
+        <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-extrabold text-white">🗓️ Batch 2023 Lecture Schedule</h2>
+              <p class="text-xs text-zinc-400">Daily calendar, subject-wise tracker &amp; attendance • Upload PDF, Image, or DOCX in chat</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex bg-zinc-950 border border-zinc-800 rounded-xl p-0.5">
+                <button id="lecViewCalendarBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-zinc-950 transition">📅 Calendar</button>
+                <button id="lecViewSubjectBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">📚 Subject-Wise</button>
+              </div>
+              <button id="lecQuickUploadBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/40 transition">
+                📎 Upload Schedule
+              </button>
+              <button id="lecToggleAddBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
+                + Add
+              </button>
+            </div>
+          </div>
+
+          <!-- Manual Quick Add Form -->
+          <form id="addLectureForm" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2 bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+            <input id="lecInSubject" type="text" required placeholder="Subject (e.g. General Surgery)" class="sm:col-span-3 px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <input id="lecInDate" type="date" required class="sm:col-span-3 px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-mono text-white focus:outline-none focus:border-amber-500" />
+            <input id="lecInTime" type="text" value="8-9 AM" placeholder="Time" class="sm:col-span-2 px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <input id="lecInFaculty" type="text" placeholder="Faculty" class="sm:col-span-4 px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <input id="lecInTopic" type="text" required placeholder="Lecture Topic (or HOLIDAY)" class="sm:col-span-10 px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <button type="submit" class="sm:col-span-2 py-2 rounded-lg text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-zinc-950">Save</button>
+          </form>
+
+          <!-- VIEW 1: CALENDAR -->
+          <div id="lecCalendarPanel" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">
+              <div class="flex items-center gap-1.5">
+                <button id="lecCalPrevBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-800">◀</button>
+                <button id="lecCalTodayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold border border-amber-500/30">Today</button>
+                <button id="lecCalNextBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold border border-zinc-800">▶</button>
+              </div>
+              <h3 id="lecCalMonthLabel" class="text-sm sm:text-base font-black text-white tracking-wide">Month Year</h3>
+              <div class="flex items-center gap-2 text-[10px] font-bold text-zinc-400 flex-wrap">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Surg</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Med</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Peds</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>Other</span>
+              </div>
+            </div>
+
+            <!-- 7-Day Header + Calendar Grid -->
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-black uppercase tracking-wider text-zinc-500">
+              <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div id="lecCalGrid" class="grid grid-cols-7 gap-1"></div>
+
+            <!-- Selected Day Inspector -->
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div id="lecSelectedDateLabel" class="text-xs font-black uppercase tracking-wider text-amber-400">Selected Day</div>
+                <span id="lecSelectedCountBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800">0 classes</span>
+              </div>
+              <div id="lecSelectedDayList" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- VIEW 2: SUBJECT-WISE + ATTENDANCE -->
+          <div id="lecSubjectPanel" class="hidden space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div id="lecSubPills" class="flex items-center gap-1.5 flex-wrap"></div>
+              <input id="lecSubSearch" type="text" placeholder="Search topic, faculty, year..." class="w-full sm:w-56 px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500" />
+            </div>
+
+            <!-- Subject-Wise Attendance Bar -->
+            <div id="lecAttendanceSummaryBar" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[10px] font-black uppercase tracking-wider text-zinc-400">Attendance:</span>
+                <span id="lecAttPctBadge" class="font-mono font-black px-2 py-0.5 rounded bg-zinc-900 text-zinc-300 border border-zinc-800">—</span>
+                <span id="lecAttDetailText" class="text-[11px] text-zinc-400">Tap status pill on any class to mark Present / Absent / Cancelled</span>
+              </div>
+              <span class="text-[10px] text-zinc-500">Target ≥ 75%</span>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-zinc-800 max-h-[540px] overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 z-10 bg-zinc-950 border-b border-zinc-800">
+                  <tr class="text-[11px] font-black uppercase tracking-wider text-amber-400">
+                    <th class="p-3 whitespace-nowrap">Date</th>
+                    <th class="p-3 whitespace-nowrap hidden sm:table-cell">Time</th>
+                    <th class="p-3">Topic</th>
+                    <th class="p-3 hidden md:table-cell">Faculty</th>
+                    <th class="p-3 whitespace-nowrap text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="lecSubTableBody" class="divide-y divide-zinc-800/70 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- RIGHT PANE: MENTOR CHAT (5 Cols) -->
-    <section id="mentorPane" class="hidden lg:flex lg:col-span-5 flex-col bg-zinc-900/95 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden h-[calc(100vh-13.5rem)] lg:h-[calc(100vh-11rem)] min-h-[500px] sticky top-[10rem]">
+    <section id="mentorPane" class="hidden lg:flex lg:col-span-5 flex-col bg-zinc-900/95 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden h-[calc(100dvh-13.5rem)] lg:h-[calc(100dvh-11rem)] min-h-[480px] sticky top-[10rem]">
       <div class="px-4 py-3 border-b border-zinc-800 bg-zinc-950/80 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <div class="relative">
@@ -567,7 +691,35 @@
           <button type="button" data-quick="I had an emergency off today. Rebalance my remaining days and update my daily objectives and weekly aims." class="quick-chip px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-900 hover:bg-rose-500/20 hover:text-rose-300 text-zinc-300 border border-zinc-800 transition">Rebalance Off-Day</button>
         </div>
 
+        <!-- Confirm-Before-Save Schedule Extraction Preview -->
+        <div id="pendingScheduleReviewBar" class="hidden mb-2 p-3 rounded-xl bg-emerald-950/70 border border-emerald-500/40 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span id="pendingScheduleTitle" class="font-black text-emerald-300">📋 Extracted Lectures Ready</span>
+            <span id="pendingScheduleActionBadge" class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200">UPSERT</span>
+          </div>
+          <div id="pendingSchedulePreviewList" class="max-h-28 overflow-y-auto space-y-1 text-[11px] text-zinc-200 pr-1"></div>
+          <div class="flex items-center gap-2 pt-1">
+            <button id="confirmScheduleApplyBtn" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition">✓ Apply to Calendar</button>
+            <button id="discardScheduleApplyBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 hover:bg-rose-950 text-zinc-300 hover:text-rose-300 border border-zinc-700 transition">✕ Discard</button>
+          </div>
+        </div>
+
+        <!-- Attached PDF / Image / DOCX Bar -->
+        <div id="fileAttachmentBar" class="hidden mb-2 px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-500/40 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="fileAttachmentIcon">📄</span>
+            <span id="fileAttachmentName" class="font-bold text-indigo-200 truncate">schedule.pdf</span>
+          </div>
+          <button id="fileRemoveBtn" type="button" class="text-indigo-300 hover:text-rose-400 font-bold shrink-0">✕</button>
+        </div>
+
         <form id="chatForm" class="flex items-end gap-2">
+          <input id="chatFileInput" type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />
+          <button id="fileUploadBtn" type="button" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-indigo-400 transition active:scale-95 shrink-0" title="Upload Schedule (PDF, Image, or DOCX)">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+            </svg>
+          </button>
           <button id="micBtn" type="button" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-amber-400 transition active:scale-95 shrink-0" title="Vocal Recall Drill (Speech-to-Text)">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
@@ -807,7 +959,7 @@
 
       bookmarks: {},
       profile: {
-        xp: 0, level: 1, streak: 1,
+        xp: 0, level: 1, streak: 1, lastStudyDate: "",
         examDate: "2026-12-04",
         examSchedule: [],
         dailyObjectives: [],
@@ -826,6 +978,14 @@
       mistakes: [],
       logs: [],
       chatHistory: [],
+      lectureSchedule: [],
+      pendingFile: null,
+      pendingScheduleImport: null,
+      lecViewMode: "calendar",
+      lecCalYear: new Date().getFullYear(),
+      lecCalMonth: new Date().getMonth(),
+      lecSelectedDate: "",
+      lecActiveSubject: "ALL",
       lastTestQuestions: "",
       lastTestQid: "",
       lastCritiqueScore: null,
@@ -1012,16 +1172,9 @@
     }
 
     async function ensureMedPYQAuth() {
+      try { localStorage.removeItem("medpyq_bridge_creds"); } catch (_) {}
       if (typeof medpyqAuth.authStateReady === "function") await medpyqAuth.authStateReady();
-      if (medpyqAuth.currentUser) return medpyqAuth.currentUser;
-      try {
-        const saved = JSON.parse(localStorage.getItem("medpyq_bridge_creds") || "null");
-        if (saved?.e && saved?.p) {
-          const uc = await signInWithEmailAndPassword(medpyqAuth, saved.e, saved.p);
-          return uc.user;
-        }
-      } catch (_) {}
-      return null;
+      return medpyqAuth.currentUser || null;
     }
 
     async function promptMedPYQSignIn() {
@@ -1031,7 +1184,6 @@
       if (!pass) return;
       try {
         await signInWithEmailAndPassword(medpyqAuth, email.trim(), pass);
-        localStorage.setItem("medpyq_bridge_creds", JSON.stringify({ e: email.trim(), p: pass }));
         showToast("MedPYQ connected! Pulling all 4 PG exams...", "success");
         await loadActiveSubjectVault(true);
       } catch (err) {
@@ -1078,7 +1230,13 @@
 
     async function loadMentorStateFromRTDB() {
       const snap = await get(ref(db, "admin_private/apex_mentor")).catch(() => null);
-      const data = snap?.val() || {};
+      if (snap === null) {
+        setCloudBadge("offline", "Sync Error");
+        showToast("Could not reach Firebase RTDB — keeping local view safe.", "warning");
+        renderAllUI();
+        return;
+      }
+      const data = snap.exists() ? (snap.val() || {}) : {};
 
       if (data.config?.geminiKey) {
         state.geminiKey = data.config.geminiKey;
@@ -1100,6 +1258,17 @@
       state.syllabus = data.syllabus ? Object.entries(data.syllabus).map(([id, v]) => ({ id, ...v })) : [];
       state.mistakes = data.mistakes ? Object.entries(data.mistakes).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
       state.logs = data.logs ? Object.entries(data.logs).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
+
+      if (data.lectureSchedule) {
+        const entries = Array.isArray(data.lectureSchedule)
+          ? data.lectureSchedule.filter(Boolean).map((v, i) => ({ id: v.id || `lec_${i}`, ...v }))
+          : Object.entries(data.lectureSchedule).filter(([, v]) => Boolean(v)).map(([id, v]) => ({ id, ...v }));
+        state.lectureSchedule = entries;
+        sortLectureScheduleInPlace();
+      } else {
+        state.lectureSchedule = buildDefaultLectureSchedule();
+        await seedLectureScheduleToRTDB();
+      }
 
       renderAllUI();
     }
@@ -1287,9 +1456,8 @@
 
         const hasValidPgCache =
           cached &&
-          Object.keys(cached.pgCache || {}).length > 0 &&
-          typeof cached.pgCounts?.fmge === "number" &&
-          cached.pgCounts.fmge > 0;
+          cached.pgCache != null &&
+          typeof cached.pgCounts?.fmge === "number";
 
         if (cached && cached.verSig === remoteVerSig && cached.qnaData?.length && hasValidPgCache) {
           qnaData = cached.qnaData;
@@ -1767,13 +1935,20 @@
         el.settingsModal.classList.remove("hidden");
         throw new Error("Missing Gemini API key. Enter it in Settings.");
       }
+      const finalPayload = {
+        ...payload,
+        generationConfig: {
+          maxOutputTokens: 8192,
+          ...(payload.generationConfig || {})
+        }
+      };
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${state.geminiModel}:generateContent?key=${encodeURIComponent(state.geminiKey)}`;
       let delay = 900;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(finalPayload)
         });
         if (!res.ok) {
           if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
@@ -1781,11 +1956,19 @@
             delay *= 2;
             continue;
           }
-          throw new Error(`Gemini HTTP ${res.status}`);
+          let detail = "";
+          try {
+            const errJson = await res.json();
+            detail = errJson?.error?.message ? ` — ${errJson.error.message}` : "";
+          } catch (_) {}
+          throw new Error(`Gemini HTTP ${res.status}${detail}`);
         }
         const data = await res.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) throw new Error("Empty Gemini response");
+        if (!text) {
+          const finishReason = data?.candidates?.[0]?.finishReason || "EMPTY";
+          throw new Error(`Empty Gemini response (${finishReason})`);
+        }
         return text;
       }
     }
@@ -1826,6 +2009,9 @@ ${weekStr}
 
 EMERGENCY OFF-DAYS LOGGED: ${(state.profile.emergencyOffDays || []).slice(-5).join(", ") || "None"}
 CURRENT FOCUS OVERRIDE: ${state.profile.focusOverride || "None"}
+
+TODAY'S LECTURES (${today}):
+${(state.lectureSchedule || []).filter(l => l.date === today).map(l => `- [${l.subject}] ${l.time}: ${l.topic} (${l.faculty})${l.attendance ? " {" + l.attendance + "}" : ""}`).join("\n") || "No lectures scheduled today."}
 
 CURRENT STATE:
 - Active Vault: ${state.vault.college.toUpperCase()} / ${state.vault.subjectKey} (${state.vault.matchedKey})
@@ -2030,6 +2216,8 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
       state.lastActivityMs = Date.now();
       stopTimerInterval();
       state.timer.isRunning = false;
+      state.timer.endTimeMs = null;
+      clearPersistedTimer();
       updateTimerUI();
       playTacticalChime();
       state.activeMission.stage = "TEST";
@@ -2155,6 +2343,15 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
 
       const match = state.syllabus.find(t => t.topic.toLowerCase() === state.activeMission.topic.toLowerCase());
       if (match) await updateSyllabusMastery(match.id, Math.min(100, (match.mastery || 0) + (score >= 8 ? 15 : 8)));
+
+      const todayStr = getTodayDateStr();
+      const prevStr = state.profile.lastStudyDate || "";
+      if (prevStr !== todayStr) {
+        const yest = new Date(); yest.setDate(yest.getDate() - 1);
+        const yestStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, "0")}-${String(yest.getDate()).padStart(2, "0")}`;
+        state.profile.streak = prevStr === yestStr ? ((state.profile.streak || 0) + 1) : 1;
+        state.profile.lastStudyDate = todayStr;
+      }
 
       state.activeMission.stage = "ASSIGN";
       state.lastCritiqueScore = null;
@@ -2472,10 +2669,60 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
       }
     }
 
+    const TIMER_STORAGE_KEY = "apex_timer_state_v1";
+    function persistTimerState() {
+      try {
+        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({
+          durationMinutes: state.timer.durationMinutes,
+          remainingSeconds: state.timer.remainingSeconds,
+          isRunning: state.timer.isRunning,
+          endTimeMs: state.timer.endTimeMs,
+          pauseCount: state.timer.pauseCount
+        }));
+      } catch (_) {}
+    }
+    function clearPersistedTimer() {
+      try { localStorage.removeItem(TIMER_STORAGE_KEY); } catch (_) {}
+    }
+    function restorePersistedTimer() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(TIMER_STORAGE_KEY) || "null");
+        if (!saved || !saved.durationMinutes) return;
+        state.timer.durationMinutes = saved.durationMinutes;
+        state.timer.pauseCount = saved.pauseCount || 0;
+        if (saved.isRunning && saved.endTimeMs) {
+          const diff = Math.ceil((saved.endTimeMs - Date.now()) / 1000);
+          if (diff <= 0) {
+            state.timer.remainingSeconds = 0;
+            state.timer.isRunning = false;
+            clearPersistedTimer();
+            updateTimerUI();
+            showToast("Previous study block finished while away — tap Finish & Test!", "warning");
+            return;
+          }
+          state.timer.remainingSeconds = diff;
+          state.timer.endTimeMs = saved.endTimeMs;
+          state.timer.isRunning = true;
+          updateTimerUI();
+          stopTimerInterval();
+          state.timer.intervalId = setInterval(() => {
+            const rem = Math.ceil((state.timer.endTimeMs - Date.now()) / 1000);
+            if (rem <= 0) { state.timer.remainingSeconds = 0; triggerTestPhase(); }
+            else { state.timer.remainingSeconds = rem; updateTimerUI(); }
+          }, 250);
+          showToast(`Resumed active block (${formatTime(diff)} left)`, "info");
+        } else if (typeof saved.remainingSeconds === "number" && saved.remainingSeconds < saved.durationMinutes * 60) {
+          state.timer.remainingSeconds = saved.remainingSeconds;
+          updateTimerUI();
+        }
+      } catch (_) {}
+    }
+
     function setTimerDuration(mins) {
       const m = Math.max(1, Math.min(240, parseInt(mins, 10) || 45));
       stopTimerInterval();
-      state.timer = { ...state.timer, durationMinutes: m, remainingSeconds: m * 60, isRunning: false, pauseCount: 0 };
+      state.timer = { ...state.timer, durationMinutes: m, remainingSeconds: m * 60, isRunning: false, endTimeMs: null, pauseCount: 0 };
+      clearPersistedTimer();
       el.presetBtns.forEach(btn => {
         const active = parseInt(btn.dataset.preset, 10) === m;
         btn.className = active
@@ -2491,6 +2738,7 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
       if (state.timer.remainingSeconds <= 0) state.timer.remainingSeconds = state.timer.durationMinutes * 60;
       state.timer.isRunning = true;
       state.timer.endTimeMs = Date.now() + state.timer.remainingSeconds * 1000;
+      persistTimerState();
       if (state.activeMission.stage === "ASSIGN") { state.activeMission.stage = "STUDY"; saveProfileToRTDB(); }
       updateTimerUI();
       stopTimerInterval();
@@ -2502,10 +2750,10 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
     }
     function strictPauseTimer() {
       if (!state.timer.isRunning) return;
-      state.timer.isRunning = false; stopTimerInterval(); state.timer.pauseCount++; updateTimerUI();
+      state.timer.isRunning = false; state.timer.endTimeMs = null; stopTimerInterval(); state.timer.pauseCount++; persistTimerState(); updateTimerUI();
       showToast(`Strict Pause #${state.timer.pauseCount} logged.`, "warning");
     }
-    function resetTimer() { stopTimerInterval(); state.timer.isRunning = false; state.timer.remainingSeconds = state.timer.durationMinutes * 60; state.timer.pauseCount = 0; updateTimerUI(); }
+    function resetTimer() { stopTimerInterval(); state.timer.isRunning = false; state.timer.endTimeMs = null; state.timer.remainingSeconds = state.timer.durationMinutes * 60; state.timer.pauseCount = 0; clearPersistedTimer(); updateTimerUI(); }
     function updateTimerUI() {
       el.countdownDisplay.textContent = formatTime(state.timer.remainingSeconds);
       const total = Math.max(1, state.timer.durationMinutes * 60);
@@ -2531,7 +2779,7 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
     // =========================================================================
     // 11. RENDERERS
     // =========================================================================
-    function renderAllUI() { renderHUD(); renderExamSchedule(); renderObjectivesPanel(); renderMissionCard(); updateTimerUI(); renderAlarmSettings(); renderSyllabus(); renderDueBookmarks(); renderMistakes(); renderAnalytics(); renderChat(); }
+    function renderAllUI() { renderHUD(); renderExamSchedule(); renderObjectivesPanel(); renderMissionCard(); updateTimerUI(); renderAlarmSettings(); renderSyllabus(); renderDueBookmarks(); renderMistakes(); renderAnalytics(); renderLecturesUI(); renderChat(); }
 
     function renderHUD() {
       const nextExam = getNearestUpcomingExam();
@@ -2801,27 +3049,40 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
     // 12. AGENTIC CHAT ROUTER
     // =========================================================================
     async function handleChatSubmit(rawText) {
-      const text = rawText.trim();
+      const attached = state.pendingFile;
+      const text = rawText.trim() || (attached ? "Read this attached teaching schedule for MBBS 2023 Batch. Extract ONLY the MBBS-2023 Batch lectures (subject, date as YYYY-MM-DD, time, topic, faculty, isHoliday) and prepare them to update my lecture schedule." : "");
       if (!text || state.isAiBusy) return;
       state.lastActivityMs = Date.now();
       ensureAudioCtx();
       el.chatInput.value = ""; el.chatInput.style.height = "auto";
-      appendChat("user", text);
+      if (attached) clearPendingFile();
+      appendChat("user", attached ? `${attached.icon} [${attached.kindLabel}: ${attached.name}]\n${text}` : text);
 
-      if (state.activeMission.stage === "TEST") return evaluateTestAnswer(text);
-      if (state.activeMission.stage === "CORRECT") return verifyCorrectionAndComplete(text);
+      if (!attached && state.activeMission.stage === "TEST") return evaluateTestAnswer(text);
+      if (!attached && state.activeMission.stage === "CORRECT") return verifyCorrectionAndComplete(text);
 
       setAiBusy(true);
       try {
         const recent = state.chatHistory.slice(-8).map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
         while (recent.length > 1 && recent[0].role !== "user") recent.shift();
+        if (attached && recent.length) {
+          if (attached.kind === "docx") {
+            recent[recent.length - 1].parts.push({
+              text: `\n--- EXTRACTED DOCX CONTENT (${attached.name}) ---\n${attached.extractedText}`
+            });
+          } else if (attached.base64) {
+            recent[recent.length - 1].parts.unshift({
+              inlineData: { mimeType: attached.mimeType, data: attached.base64 }
+            });
+          }
+        }
 
         const raw = await callGemini({
           contents: recent,
           systemInstruction: {
             parts: [{
               text: buildCommanderContext() +
-                `\nIf the student shares a date sheet, edits/adds/deletes an exam, reports an emergency off-day, asks for daily/weekly objectives, or asks to focus on a topic, populate the corresponding structured fields so the app updates immediately. Otherwise leave update fields empty.`
+                `\nIf the student shares a date sheet, edits/adds/deletes an exam, uploads a lecture teaching schedule (PDF, Image, or DOCX — extract ONLY MBBS-2023 Batch unless told otherwise; normalize subjects like "General Surgery", "General Medicine", "Pediatrics", "ENT", "Ophthalmology", "CFM", "OBG", "Orthopaedics", "Psychiatry"; format dates strictly as YYYY-MM-DD; set isHoliday=true for holidays), reports an emergency off-day, asks for daily/weekly objectives, or asks to focus on a topic, populate the corresponding structured fields so the app updates immediately. Otherwise leave update fields empty.`
             }]
           },
           generationConfig: {
@@ -2842,6 +3103,22 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
                       date: { type: "STRING" }
                     },
                     required: ["subject", "date"]
+                  }
+                },
+                lectureScheduleAction: { type: "STRING", description: "upsert | replace_subject | delete | none" },
+                lectureScheduleItems: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      subject: { type: "STRING" },
+                      date: { type: "STRING", description: "YYYY-MM-DD" },
+                      time: { type: "STRING" },
+                      topic: { type: "STRING" },
+                      faculty: { type: "STRING" },
+                      isHoliday: { type: "BOOLEAN" }
+                    },
+                    required: ["subject", "date", "topic"]
                   }
                 },
                 logEmergencyOffToday: { type: "BOOLEAN" },
@@ -2904,6 +3181,11 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
           updatedNotes.push("Removed exam(s)");
         }
 
+        const validLectures = (parsed.lectureScheduleItems || []).filter(x => x && x.subject && x.topic && /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+        if (validLectures.length && parsed.lectureScheduleAction && parsed.lectureScheduleAction !== "none") {
+          stagePendingScheduleImport(parsed.lectureScheduleAction, validLectures);
+        }
+
         if (parsed.logEmergencyOffToday && !state.profile.emergencyOffDays.includes(today)) {
           state.profile.emergencyOffDays.push(today);
           updatedNotes.push("Emergency off logged");
@@ -2942,7 +3224,8 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
           showToast(`Commander updated: ${updatedNotes.join(" • ")}`, "success");
         }
 
-        appendChat("model", parsed.reply || "Understood.", updatedNotes.length ? "UPDATED" : null);
+        const tag = validLectures.length ? "REVIEW SCHEDULE" : (updatedNotes.length ? "UPDATED" : null);
+        appendChat("model", parsed.reply || "Understood.", tag);
         speakMentor(parsed.reply || "");
       } catch (err) {
         appendChat("model", `Error: ${err.message}`);
@@ -2950,7 +3233,6 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
         setAiBusy(false);
       }
     }
-
     function switchTab(tabName) {
       state.activeTab = tabName;
       const isDesktop = window.innerWidth >= 1024;
@@ -3016,9 +3298,7 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
         const email = el.loginEmail.value.trim().toLowerCase();
         if (!ADMIN_EMAILS.includes(email)) throw new Error("Access denied: Owner/Admin email required.");
         await signInWithEmailAndPassword(auth, email, el.loginPassword.value);
-        signInWithEmailAndPassword(medpyqAuth, email, el.loginPassword.value).then(() => {
-          localStorage.setItem("medpyq_bridge_creds", JSON.stringify({ e: email, p: el.loginPassword.value }));
-        }).catch(() => {});
+        signInWithEmailAndPassword(medpyqAuth, email, el.loginPassword.value).catch(() => {});
       } catch (err) {
         el.loginError.textContent = err.message;
         el.loginError.classList.remove("hidden");
@@ -3120,7 +3400,14 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
 
     el.vaultSubjectSelect.addEventListener("change", () => loadActiveSubjectVault(false));
     el.navTabs.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-    window.addEventListener("resize", () => switchTab(state.activeTab));
+    let lastIsDesktop = window.innerWidth >= 1024;
+    window.addEventListener("resize", () => {
+      const nowDesktop = window.innerWidth >= 1024;
+      if (nowDesktop !== lastIsDesktop) {
+        lastIsDesktop = nowDesktop;
+        switchTab(state.activeTab);
+      }
+    });
 
     el.openSettingsBtn.addEventListener("click", () => {
       el.settingsGeminiKey.value = state.geminiKey;
@@ -3213,6 +3500,786 @@ ${buildSubjectPYQPromptContext(state.activeMission.stage === "ASSIGN" ? "" : sta
       }
       if (now.getSeconds() === 0) checkIdleTimeLimitProactive();
     }, 1000);
+
+    // =========================================================================
+    // 14. LECTURE SCHEDULE MODULE (CALENDAR + SUBJECT-WISE + ATTENDANCE + PDF/IMG/DOCX)
+    // =========================================================================
+    const DEFAULT_CHAT_PLACEHOLDER = "Share date sheet, upload PDF/Image/DOCX, report progress...";
+
+    function normalizeSubjectName(sub) {
+      const s = String(sub || "").trim();
+      const l = s.toLowerCase();
+      if (l.includes("surg")) return "General Surgery";
+      if (l.includes("med") && !l.includes("comm") && !l.includes("foren")) return "General Medicine";
+      if (l.includes("ped") || l.includes("paed")) return "Pediatrics";
+      if (l.includes("ophthal")) return "Ophthalmology";
+      if (l === "ent" || l.includes("otorhino")) return "ENT";
+      if (l.includes("cfm") || l.includes("psm") || l.includes("community")) return "CFM";
+      if (l.includes("ortho")) return "Orthopaedics";
+      if (l.includes("psych")) return "Psychiatry";
+      if (l.includes("obg") || l.includes("obstet") || l.includes("gynae")) return "OBG";
+      if (l.includes("derm")) return "Dermatology";
+      if (l.includes("anaes") || l.includes("anes")) return "Anaesthesia";
+      if (l.includes("radio")) return "Radiology";
+      return s || "General";
+    }
+
+    function parseStartMinutes(timeStr) {
+      const s = String(timeStr || "").trim().toUpperCase();
+      if (!s || s === "-") return 24 * 60 + 1;
+      const m = s.match(/(\d{1,2})(?::(\d{2}))?/);
+      if (!m) return 24 * 60;
+      let hr = parseInt(m[1], 10);
+      const min = parseInt(m[2] || "0", 10);
+      const isPM = s.includes("PM");
+      const isAM = s.includes("AM");
+      if (isPM && hr < 12) hr += 12;
+      else if (isAM && hr === 12) hr = 0;
+      else if (!isAM && !isPM && hr >= 1 && hr <= 6) hr += 12;
+      return hr * 60 + min;
+    }
+
+    function normalizeTimeKey(timeStr) {
+      const s = String(timeStr || "").trim().toUpperCase();
+      if (!s || s === "-") return "-";
+      const mins = parseStartMinutes(s);
+      const hasPM = s.includes("PM") ? "PM" : (s.includes("AM") ? "AM" : "");
+      return `${mins}_${hasPM}`;
+    }
+
+    function sortLectureScheduleInPlace() {
+      state.lectureSchedule.sort((a, b) =>
+        String(a.date || "").localeCompare(String(b.date || "")) ||
+        parseStartMinutes(a.time) - parseStartMinutes(b.time) ||
+        String(a.subject || "").localeCompare(String(b.subject || ""))
+      );
+    }
+
+    function getSubjectStyle(subject, isHoliday = false) {
+      if (isHoliday) return { badge: "bg-rose-500/20 text-rose-300 border-rose-500/40", pill: "bg-rose-500/20 text-rose-200 border-rose-500/40", dot: "bg-rose-500", short: "HOL" };
+      const s = normalizeSubjectName(subject);
+      if (s === "General Surgery") return { badge: "bg-amber-500/15 text-amber-300 border-amber-500/35", pill: "bg-amber-500/15 text-amber-200 border-amber-500/30", dot: "bg-amber-400", short: "SURG" };
+      if (s === "General Medicine") return { badge: "bg-sky-500/15 text-sky-300 border-sky-500/35", pill: "bg-sky-500/15 text-sky-200 border-sky-500/30", dot: "bg-sky-400", short: "MED" };
+      if (s === "Pediatrics") return { badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35", pill: "bg-emerald-500/15 text-emerald-200 border-emerald-500/30", dot: "bg-emerald-400", short: "PEDS" };
+      return { badge: "bg-indigo-500/15 text-indigo-300 border-indigo-500/35", pill: "bg-indigo-500/15 text-indigo-200 border-indigo-500/30", dot: "bg-indigo-400", short: s.slice(0, 4).toUpperCase() };
+    }
+
+    function getAttendanceMeta(att) {
+      if (att === "present") return { label: "✓ Present", short: "✓ P", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" };
+      if (att === "absent") return { label: "✗ Absent", short: "✗ A", cls: "bg-rose-500/20 text-rose-300 border-rose-500/40" };
+      if (att === "cancelled") return { label: "⊘ Cancelled", short: "⊘ C", cls: "bg-zinc-700/40 text-zinc-400 border-zinc-600/50" };
+      return { label: "Mark Att.", short: "—", cls: "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border-zinc-700" };
+    }
+
+    function buildDefaultLectureSchedule() {
+      const raw = [
+        // --- GENERAL SURGERY (Sep 2024 - Jan 2027) ---
+        ["General Surgery","2024-09-02","8-9 AM","Introduction to Surgery","Prof. SR Patra"],
+        ["General Surgery","2024-09-09","8-9 AM","Fluid and Electrolytes","Prof. SR Patra"],
+        ["General Surgery","2024-09-16","-","HOLIDAY","-",true],
+        ["General Surgery","2024-09-23","8-9 AM","Shock","Prof. SR Patra"],
+        ["General Surgery","2024-09-30","8-9 AM","Hemorrhage & Blood Transfusion","Prof. SR Patra"],
+        ["General Surgery","2024-10-07","8-9 AM","Blood Transfusion & Hemorrhagic shock","Dr. Abhinav P Arya"],
+        ["General Surgery","2024-10-14","8-9 AM","Surgical Infections (1/2)","Prof. SR Patra"],
+        ["General Surgery","2024-10-21","8-9 AM","Surgical Infections (2/2)","Prof. SR Patra"],
+        ["General Surgery","2024-10-28","8-9 AM","Wound Healing","Prof. SR Patra"],
+        ["General Surgery","2025-01-06","8-9 AM","Overview of Lymphatic Disorders","Dr. Niranjan Kumar"],
+        ["General Surgery","2025-01-13","8-9 AM","Venous Disorders","Prof. SR Patra"],
+        ["General Surgery","2025-01-20","8-9 AM","Venous Disorders","Prof. SR Patra"],
+        ["General Surgery","2025-01-27","8-9 AM","Venous Disorders","Prof. SR Patra"],
+        ["General Surgery","2025-04-04","8-9 AM","Thyroid Gland","Prof. S.R. Patra"],
+        ["General Surgery","2025-04-11","8-9 AM","Thyroid Gland","Prof. S.R. Patra"],
+        ["General Surgery","2025-04-18","-","HOLIDAY","-",true],
+        ["General Surgery","2025-04-25","8-9 AM","Thyroid Gland","Prof. S.R. Patra"],
+        ["General Surgery","2025-12-18","8-9 AM","Disaster Surgery","Dr. Arvind Kumar"],
+        ["General Surgery","2026-01-08","8-9 AM","Torso & Pelvic Trauma: Overview, Damage control resuscitation","Prof. S.R. Patra"],
+        ["General Surgery","2026-01-12","2-4 PM","Tutorial: Fluid Prescription in Surgical Patients","Dr. Abhinav Arya"],
+        ["General Surgery","2026-01-15","8-9 AM","Torso & Pelvic Trauma: Thoracic Trauma","Dr. Niranjan Kumar"],
+        ["General Surgery","2026-01-22","8-9 AM","Torso & Pelvic Trauma: Abdominal & Pelvic Trauma","Dr. Niranjan Kumar"],
+        ["General Surgery","2026-01-26","-","HOLIDAY","-",true],
+        ["General Surgery","2026-01-29","8-9 AM","Torso & Pelvic Trauma: Abdominal & Pelvic Trauma","Dr. Niranjan Kumar"],
+        ["General Surgery","2026-02-05","8-9 AM","The abdominal wall, hernia and umbilicus","Dr. Abhinav Arya"],
+        ["General Surgery","2026-02-09","2-4 PM","Tutorial: Fluid Prescription in Surgical Patients","Dr. Abhinav Arya"],
+        ["General Surgery","2026-02-12","8-9 AM","The abdominal wall, hernia and umbilicus","Dr. Abhinav Arya"],
+        ["General Surgery","2026-02-19","8-9 AM","The abdominal wall, hernia and umbilicus","Dr. Abhinav Arya"],
+        ["General Surgery","2026-02-23","2-4 PM","Electrolyte and Acid-Base management in Surgical Patients","Dr. Amardeep Kumar"],
+        ["General Surgery","2026-02-26","8-9 AM","The peritoneum, mesentery, greater omentum and retroperitoneal space","Dr. Nishit Ranjan"],
+        ["General Surgery","2026-10-08","8-9 AM","GERD","Prof. S.R. Patra"],
+        ["General Surgery","2026-10-12","2-4 PM","Seminar: Perioperative Optimization and Post-operative care in surgical patients","Dr. Arvind Kumar"],
+        ["General Surgery","2026-10-15","8-9 AM","Esophagus","Dr. Abhinav P. Arya"],
+        ["General Surgery","2026-10-22","8-9 AM","Esophagus","Dr. Abhinav P. Arya"],
+        ["General Surgery","2026-10-26","2-4 PM","Seminar: Abdominal Compartment Syndrome and Open Abdomen","Dr. Abhinav P. Arya"],
+        ["General Surgery","2026-10-29","8-9 AM","Esophagus","Dr. Abhinav P. Arya"],
+        ["General Surgery","2027-01-05","8-9 AM","Oesophagus","Dr. Nishit Ranjan"],
+        ["General Surgery","2027-01-07","2-4 PM","Seminar: Fluid & Electrolytes in Surgical Patients","Dr. Nishit Ranjan"],
+        ["General Surgery","2027-01-08","8-9 AM","Bariatric and Metabolic Surgery","Dr. Amardeep Kumar"],
+        ["General Surgery","2027-01-09","8-9 AM","Liver and Portal Hypertension","Prof. S.R. Patra"],
+        ["General Surgery","2027-01-12","8-9 AM","Oesophagus","Dr. Nishit Ranjan"],
+        ["General Surgery","2027-01-14","2-4 PM","Seminar: Abdominal Compartment Syndrome and Open Abdomen","Dr. Bimal K. Sahay"],
+        ["General Surgery","2027-01-15","8-9 AM","Bariatric and Metabolic Surgery","Dr. Amardeep Kumar"],
+        ["General Surgery","2027-01-16","8-9 AM","Liver and Portal Hypertension","Prof. S.R. Patra"],
+        ["General Surgery","2027-01-19","8-9 AM","Oesophagus","Dr. Nishit Ranjan"],
+        ["General Surgery","2027-01-21","2-4 PM","Seminar: Diagnostic Imaging in Surgical Patients","Dr. Arvind Kumar"],
+        ["General Surgery","2027-01-22","8-9 AM","Bariatric and Metabolic Surgery","Dr. Amardeep Kumar"],
+        ["General Surgery","2027-01-23","8-9 AM","Liver and Portal Hypertension","Prof. S.R. Patra"],
+        ["General Surgery","2027-01-26","-","HOLIDAY","-",true],
+        ["General Surgery","2027-01-28","2-4 PM","Seminar: Sutures & Needles","Dr. Abhinav P. Arya"],
+        ["General Surgery","2027-01-29","8-9 AM","Bariatric and Metabolic Surgery","Dr. Amardeep Kumar"],
+        ["General Surgery","2027-01-29","2-4 PM","Clinical Case Presentation","Dr. Abhinav P. Arya"],
+        ["General Surgery","2027-01-30","8-9 AM","Liver and Portal Hypertension","Prof. S.R. Patra"],
+
+        // --- GENERAL MEDICINE (May 2025 - Jul 2026) ---
+        ["General Medicine","2025-05-03","8-9 AM","Bleeding Disorder","Dr. Kanchan Kiran Kujur"],
+        ["General Medicine","2025-05-10","8-9 AM","Thrombosis and coagulation disorders","Dr. Kanchan Kiran Kujur"],
+        ["General Medicine","2025-05-17","8-9 AM","Enteric Fever","Dr. Sushil Kumar"],
+        ["General Medicine","2025-05-21","8-9 AM","Malaria","Dr. Sushil Kumar"],
+        ["General Medicine","2025-05-31","8-9 AM","Leptospirosis","Dr. Manoranjan Sahoo"],
+        ["General Medicine","2025-08-01","8-9 AM","Scrub typhus","Dr. Kanchan K Kujur"],
+        ["General Medicine","2025-08-07","8-9 AM","Brucellosis, Plague and Anthrax","Dr. Manoranjan Sahoo"],
+        ["General Medicine","2025-08-22","8-9 AM","Hydatid disease, Toxoplasma","Dr. Kanchan K Kujur"],
+        ["General Medicine","2025-08-29","8-9 AM","Fungal Infection","Dr. Manoranjan Sahoo"],
+        ["General Medicine","2025-09-12","8-9 AM","HELIX (Event/Exam)","-"],
+        ["General Medicine","2025-09-19","8-9 AM","UTI","Dr. Manoranjan Sahoo"],
+        ["General Medicine","2025-09-26","8-9 AM","Nephrotic syndrome","Dr. Manoranjan Sahoo"],
+        ["General Medicine","2026-01-06","8-9 AM","CAD: Risk Factor and Metabolic Syndrome","Dr. Sushil Kumar"],
+        ["General Medicine","2026-01-13","8-9 AM","CAD: Chronic stable and unstable angina","Dr. Sushil Kumar"],
+        ["General Medicine","2026-01-13","2-4 PM","Approaching a patient with bleeding disorder & thrombocytopenia","Dr. Bhargab Chakraborty"],
+        ["General Medicine","2026-01-16","8-9 AM","Dept of Dermatology","Dept of Dermatology"],
+        ["General Medicine","2026-01-21","8-9 AM","CAD: Acute Myocardial Infarction","Dr. Sushil Kumar"],
+        ["General Medicine","2026-01-27","2-4 PM","Investigation in Respiratory Disease","Dept of Pulmonology"],
+        ["General Medicine","2026-02-03","9-10 AM","Acute Rheumatic Fever","Dr. Chandan Kumar"],
+        ["General Medicine","2026-02-10","9-10 AM","Hypovolemic and Septic shock","Dr. Chandan Kumar"],
+        ["General Medicine","2026-02-12","2-4 PM","Approach to a critically ill patient","Dr. Kanchan K Kujur"],
+        ["General Medicine","2026-02-17","9-10 AM","Cardiogenic Shock, Basic and advance cardiac Life support","Dr. Kanchan K Kujur"],
+        ["General Medicine","2026-02-24","9-10 AM","Sepsis and septic shock (new) / Mechanical Ventilation - BLS & intervention","Dr. Chandan Kumar"],
+        ["General Medicine","2026-02-26","2-4 PM","An assessment test for shock, BLS and ACLS","Dr. Kanchan K Kujur"],
+        ["General Medicine","2026-03-03","8-9 AM","Aortic Valve Disease","Dr Manoranjan Sahoo"],
+        ["General Medicine","2026-03-10","8-9 AM","MS/MR","Dr Chandan Kumar"],
+        ["General Medicine","2026-03-10","2-4 PM","Approach to a patient with cardiac disease","Dr Sushil Kumar/ Dr Bhargab Chakrabarti"],
+        ["General Medicine","2026-03-17","8-9 AM","Restrictive cardiomyopathy/ Pericardial Disease","Dr Sushil Kumar"],
+        ["General Medicine","2026-03-24","8-9 AM","DCMP/HOCM","Dr Chandan Kumar"],
+        ["General Medicine","2026-03-24","2-4 PM","Valvular Heart Disease/ Assessment","Dr Sushil Kumar"],
+        ["General Medicine","2026-05-05","8-9 AM","Principles of Geriatrics","Dr Swati Kumari"],
+        ["General Medicine","2026-05-12","8-9 AM","Diseases of Adrenal Gland-Cushing's and Addison's","Dr Chandan Kumar"],
+        ["General Medicine","2026-05-12","2-4 PM","Approach to Paraplegia","Dr Mona Suman"],
+        ["General Medicine","2026-05-19","8-9 AM","Principles of Geriatric Medicine, Clinical Assessment of the frail elderly","Dr Mona Suman"],
+        ["General Medicine","2026-05-26","8-9 AM","Cause of fall in elderly and major manifestation of diseases & special care in elderly","Dr Manoranjan Sahoo"],
+        ["General Medicine","2026-05-26","2-4 PM","Approach to Hemiplegia","Dr Trishool Surya"],
+        ["General Medicine","2026-07-04","8-9 AM","Dengue","Dr Trishool"],
+        ["General Medicine","2026-07-07","8-9 AM","Hyperthyroidism","Dr Raj Shree"],
+        ["General Medicine","2026-07-14","8-9 AM","Hospital Acquired Infections","Dr Trishool"],
+        ["General Medicine","2026-07-14","2-4 PM","Approach to Fever","Dr Shatrudhan"],
+        ["General Medicine","2026-07-19","8-9 AM","Malaria","Dr Mona Suman"],
+        ["General Medicine","2026-07-21","8-9 AM","Leishmaniasis and Filariasis","Dr Swati Kumari"],
+        ["General Medicine","2026-07-28","8-9 AM","Iron Deficiency Anemia","Dr Srinivas Newar"],
+        ["General Medicine","2026-07-28","2-4 PM","Approach to Ascites","Dr Shatrudhan"],
+
+        // --- PEDIATRICS (Jan 2025 - Feb 2026) ---
+        ["Pediatrics","2025-01-22","8-9 AM","Introduction to Pediatrics","Dr. Sarthak Das"],
+        ["Pediatrics","2025-01-29","8-9 AM","Growth & factors affecting normal growth","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-02-05","8-9 AM","Pattern of growth in infants, children & adolescents","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-02-12","8-9 AM","Assessment of Growth","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2025-02-19","8-9 AM","Normal Development & factors affecting it","Dr. E. Ansari"],
+        ["Pediatrics","2025-02-26","8-9 AM","Assessment of Development","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-03-05","8-9 AM","Physiology of lactation & breast milk types","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2025-03-12","8-9 AM","Advantage of Breast milk (SDL)","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-03-19","8-9 AM","Common Problems during lactation","Dr. E. Ansari"],
+        ["Pediatrics","2025-03-26","8-9 AM","Complementary feeding, including IYCF","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-04-02","8-9 AM","Thumb sucking, Pica, temper tantrum","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-04-09","8-9 AM","Internal Assessment (Theory)","Dr. E. Ansari"],
+        ["Pediatrics","2025-04-16","8-9 AM","Breath holding spells, nocturnal enuresis","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2025-04-23","8-9 AM","Adolescent stages & changes","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-04-30","8-9 AM","Adolescent eating disorders","Dr. E Ansari / Dr. Sarthak Das"],
+        ["Pediatrics","2025-05-07","8-9 AM","Water soluble Vitamin (B, C)","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-05-14","8-9 AM","Fat soluble Vitamin (A, E, K)","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2025-05-21","8-9 AM","Vitamin D","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-05-28","8-9 AM","Micronutrients - Iron","Dr. E. Ansari"],
+        ["Pediatrics","2025-06-04","8-9 AM","Micronutrient & essential Minerals","Dr. E. Ansari"],
+        ["Pediatrics","2025-06-25","8-9 AM","Rickets","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-08-06","8-9 AM","Basics of nutrition & requirements","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2025-08-13","8-9 AM","PEM - Definition, Etiopathogenesis","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-08-20","8-9 AM","Management of PEM (SAM & MAM)","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-08-27","8-9 AM","IMNCI","Dr. E. Ansari"],
+        ["Pediatrics","2025-09-03","8-9 AM","National Programs concerning nutrition","Dr. E. Ansari"],
+        ["Pediatrics","2025-09-10","8-9 AM","Nutritional status assessment","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-09-17","8-9 AM","Obesity in children","Dr. Sarthak Das"],
+        ["Pediatrics","2025-09-24","8-9 AM","National Immunization Schedule","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-10-08","8-9 AM","IAP Immunization Schedule","Dr. E. Ansari"],
+        ["Pediatrics","2025-10-15","8-9 AM","Diphtheria, Pertussis, Tetanus vaccines","Dr. Rajan Kumar"],
+        ["Pediatrics","2025-10-22","8-9 AM","Typhoid, JE, Varicella, Measles vaccines","Dr. Sarthak Das"],
+        ["Pediatrics","2025-10-29","8-9 AM","HPV, Influenza, Rabies vaccines","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2025-12-16","9-10 AM","Fever: short duration","Dr. Soumi Kundu"],
+        ["Pediatrics","2025-12-23","9-10 AM","Fever: >7 days PUO","Dr. Rajan Kumar"],
+        ["Pediatrics","2026-01-06","9-10 AM","Fever with rash","Dr. E Ansari"],
+        ["Pediatrics","2026-01-08","2-4 PM","Poliomyelitis","Dr. Sarthak Das"],
+        ["Pediatrics","2026-01-13","9-10 AM","Malaria","Dr. Rajan Kumar"],
+        ["Pediatrics","2026-01-20","9-10 AM","Dengue","Dr. Soumi Kundu"],
+        ["Pediatrics","2026-01-22","2-4 PM","Viral hepatitis","Dr. E Ansari"],
+        ["Pediatrics","2026-01-27","9-10 AM","Enteric fever","Dr. Saroj K Tripathy"],
+        ["Pediatrics","2026-02-03","9-10 AM","Chikungunya","Dr. Soumi Kundu"]
+      ];
+      return raw.map(([subject, date, time, topic, faculty, isHoliday], i) => ({
+        id: `lec_seed_${i}`, subject, date, time, topic, faculty, isHoliday: Boolean(isHoliday), attendance: ""
+      }));
+    }
+
+    async function seedLectureScheduleToRTDB() {
+      sortLectureScheduleInPlace();
+      if (!state.user) return;
+      const mapObj = {};
+      state.lectureSchedule.forEach(item => { mapObj[item.id] = item; });
+      await set(ref(db, "admin_private/apex_mentor/lectureSchedule"), mapObj).catch(() => {});
+    }
+
+    async function syncLectureDeltaToRTDB(upsertItems = [], deleteIds = []) {
+      sortLectureScheduleInPlace();
+      renderLecturesUI();
+      if (!state.user) return;
+      const updates = {};
+      upsertItems.forEach(item => { updates[`admin_private/apex_mentor/lectureSchedule/${item.id}`] = item; });
+      deleteIds.forEach(id => { updates[`admin_private/apex_mentor/lectureSchedule/${id}`] = null; });
+      if (Object.keys(updates).length) await update(ref(db), updates).catch(() => {});
+    }
+
+    async function deleteLectureById(id) {
+      state.lectureSchedule = state.lectureSchedule.filter(x => x.id !== id);
+      await syncLectureDeltaToRTDB([], [id]);
+    }
+
+    async function cycleLectureAttendance(id) {
+      const item = state.lectureSchedule.find(x => x.id === id);
+      if (!item || item.isHoliday) return;
+      const order = ["", "present", "absent", "cancelled"];
+      const next = order[(order.indexOf(item.attendance || "") + 1) % order.length];
+      item.attendance = next;
+      await syncLectureDeltaToRTDB([item], []);
+    }
+
+    function stagePendingScheduleImport(action, items) {
+      state.pendingScheduleImport = { action, items };
+      const bar = $("pendingScheduleReviewBar");
+      if (!bar) return;
+      $("pendingScheduleTitle").textContent = `📋 ${items.length} Lecture${items.length === 1 ? "" : "s"} Extracted — Confirm Save`;
+      $("pendingScheduleActionBadge").textContent = String(action || "upsert").toUpperCase();
+      $("pendingSchedulePreviewList").innerHTML = items.map(x => `
+        <div class="flex items-center justify-between gap-2 bg-zinc-950/70 px-2 py-1 rounded border border-zinc-800">
+          <span class="truncate"><strong class="text-amber-300">${escapeHtml(normalizeSubjectName(x.subject))}</strong> • ${escapeHtml(x.topic)}</span>
+          <span class="font-mono text-[10px] text-zinc-400 shrink-0">${formatDisplayDate(x.date)} ${escapeHtml(x.time || "")}</span>
+        </div>`).join("");
+      bar.classList.remove("hidden");
+    }
+
+    function clearPendingScheduleImport() {
+      state.pendingScheduleImport = null;
+      $("pendingScheduleReviewBar")?.classList.add("hidden");
+    }
+
+    async function applyLectureUpdates(action, items) {
+      const normalized = items.map((x, i) => ({
+        id: `lec_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        subject: normalizeSubjectName(x.subject),
+        date: x.date,
+        time: (x.time || (x.isHoliday ? "-" : "8-9 AM")).trim(),
+        topic: String(x.topic || "").trim(),
+        faculty: (x.faculty || "-").trim(),
+        isHoliday: Boolean(x.isHoliday || String(x.topic || "").trim().toUpperCase() === "HOLIDAY"),
+        attendance: ""
+      }));
+
+      const upserts = [];
+      const deletes = [];
+
+      if (action === "delete") {
+        normalized.forEach(rm => {
+          state.lectureSchedule = state.lectureSchedule.filter(l => {
+            const match = l.date === rm.date && normalizeSubjectName(l.subject) === rm.subject;
+            if (match) deletes.push(l.id);
+            return !match;
+          });
+        });
+      } else {
+        if (action === "replace_subject") {
+          const targets = new Set(normalized.map(x => `${x.subject}|${x.date.slice(0, 7)}`));
+          state.lectureSchedule = state.lectureSchedule.filter(l => {
+            const drop = targets.has(`${normalizeSubjectName(l.subject)}|${l.date.slice(0, 7)}`);
+            if (drop) deletes.push(l.id);
+            return !drop;
+          });
+        }
+        normalized.forEach(item => {
+          const idx = state.lectureSchedule.findIndex(l =>
+            normalizeSubjectName(l.subject) === item.subject &&
+            l.date === item.date &&
+            normalizeTimeKey(l.time) === normalizeTimeKey(item.time)
+          );
+          if (idx > -1) {
+            const merged = { ...state.lectureSchedule[idx], ...item, id: state.lectureSchedule[idx].id, attendance: state.lectureSchedule[idx].attendance || "" };
+            state.lectureSchedule[idx] = merged;
+            upserts.push(merged);
+          } else {
+            state.lectureSchedule.push(item);
+            upserts.push(item);
+          }
+        });
+        if (normalized[0]?.date) {
+          const [y, m] = normalized[0].date.split("-").map(Number);
+          state.lecCalYear = y; state.lecCalMonth = m - 1; state.lecSelectedDate = normalized[0].date;
+        }
+      }
+
+      await syncLectureDeltaToRTDB(upserts, deletes);
+      return normalized.length;
+    }
+
+    function formatDisplayDate(iso) {
+      const [y, m, d] = String(iso || "").split("-");
+      return d && m && y ? `${d}/${m}/${y}` : iso;
+    }
+
+    function triggerLecturePYQCrossLink(lecture) {
+      if (window.innerWidth < 1024) switchTab("mentor");
+      const keywords = String(lecture.topic || "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+      const profMatches = (state.vault.qnaData || []).filter(q => {
+        const hay = `${q.chapter || ""} ${stripHtml(q.stem)}`.toLowerCase();
+        return keywords.some(k => hay.includes(k));
+      }).slice(0, 5);
+      const pgMatches = Object.values(state.vault.pgCache || {}).filter(p => {
+        const hay = `${p.topic || ""} ${stripHtml(p.stem)}`.toLowerCase();
+        return keywords.some(k => hay.includes(k));
+      }).slice(0, 4);
+
+      const matchedText = [
+        ...profMatches.map(q => `- [Prof ${q.q}] ${stripHtml(q.stem).slice(0, 140)}`),
+        ...pgMatches.map(p => `- [${p.exam} ${p.q}] ${stripHtml(p.stem).slice(0, 140)}`)
+      ].join("\n");
+
+      const promptStr = matchedText
+        ? `My lecture is "${lecture.subject} — ${lecture.topic}" (${lecture.faculty}). Here are matching PYQs from my vault:\n${matchedText}\nGive me a 1-minute pre-class high-yield brief covering these exact PYQ traps.`
+        : `My lecture is "${lecture.subject} — ${lecture.topic}" (${lecture.faculty}). Give me crisp high-yield pre-class notes, must-write Prof headings, and NEET-PG/INI-CET traps.`;
+      handleChatSubmit(promptStr);
+    }
+
+    function renderLecturesUI() {
+      const today = getTodayDateStr();
+      if (!state.lecSelectedDate) state.lecSelectedDate = today;
+
+      // 1. Today's Lectures strip on Command Tab + Badge
+      const todayLecs = (state.lectureSchedule || []).filter(l => l.date === today);
+      const badge = $("lecTodayBadge");
+      if (badge) {
+        badge.textContent = todayLecs.length;
+        badge.classList.toggle("hidden", todayLecs.length === 0);
+      }
+      if ($("todayLecturesDateText")) {
+        const niceDate = new Date(today + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+        $("todayLecturesDateText").textContent = `${niceDate} • ${todayLecs.length} class${todayLecs.length === 1 ? "" : "es"}`;
+      }
+      if ($("todayLecturesList")) {
+        $("todayLecturesList").innerHTML = todayLecs.length
+          ? todayLecs.map(l => {
+              const st = getSubjectStyle(l.subject, l.isHoliday);
+              const att = getAttendanceMeta(l.attendance);
+              return `
+                <div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${st.badge}">${escapeHtml(l.subject)}</span>
+                      <span class="text-[10px] font-mono text-zinc-400">${escapeHtml(l.time)}</span>
+                    </div>
+                    <div class="text-xs font-bold ${l.isHoliday ? "text-rose-400 italic" : "text-white"} mt-0.5 truncate">${escapeHtml(l.topic)}</div>
+                    <div class="text-[10px] text-zinc-400">${escapeHtml(l.faculty)}</div>
+                  </div>
+                  ${l.isHoliday ? "" : `
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-today-att="${l.id}" class="today-att-btn px-2 py-1 rounded-lg text-[10px] font-bold border ${att.cls}">${att.short}</button>
+                      <button type="button" data-today-pyq="${l.id}" class="today-pyq-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30">HY Brief</button>
+                    </div>`}
+                </div>`;
+            }).join("")
+          : `<div class="text-xs text-zinc-500 py-1.5">No lectures logged for today. Open Calendar to inspect dates or upload a PDF, Image, or DOCX schedule.</div>`;
+
+        $("todayLecturesList").querySelectorAll(".today-att-btn").forEach(b => b.addEventListener("click", () => cycleLectureAttendance(b.dataset.todayAtt)));
+        $("todayLecturesList").querySelectorAll(".today-pyq-btn").forEach(b => b.addEventListener("click", () => {
+          const lec = state.lectureSchedule.find(x => x.id === b.dataset.todayPyq);
+          if (lec) triggerLecturePYQCrossLink(lec);
+        }));
+      }
+
+      // 2. Calendar Grid
+      const grid = $("lecCalGrid");
+      if (!grid) return;
+      const year = state.lecCalYear, month = state.lecCalMonth;
+      $("lecCalMonthLabel").textContent = new Date(year, month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+      const byDate = {};
+      (state.lectureSchedule || []).forEach(l => {
+        if (!byDate[l.date]) byDate[l.date] = [];
+        byDate[l.date].push(l);
+      });
+      const examByDate = {};
+      (state.profile.examSchedule || []).forEach(e => { examByDate[e.date] = e; });
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      let cellsHtml = "";
+      for (let i = 0; i < firstDay; i++) {
+        cellsHtml += `<div class="min-h-[68px] sm:min-h-[86px] rounded-xl bg-zinc-950/30 border border-zinc-900"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const lecs = byDate[iso] || [];
+        const hasExam = Boolean(examByDate[iso]);
+        const isToday = iso === today;
+        const isSel = iso === state.lecSelectedDate;
+
+        const pills = lecs.slice(0, 2).map(l => {
+          const st = getSubjectStyle(l.subject, l.isHoliday);
+          return `<div class="hidden sm:block text-[9px] leading-tight truncate px-1 py-0.5 rounded border ${st.pill}">${escapeHtml(st.short)}: ${escapeHtml(l.topic)}</div>`;
+        }).join("");
+        const dots = lecs.slice(0, 4).map(l => `<span class="w-1.5 h-1.5 rounded-full ${getSubjectStyle(l.subject, l.isHoliday).dot}"></span>`).join("");
+
+        cellsHtml += `
+          <button type="button" data-cal-date="${iso}" class="cal-day-btn min-h-[68px] sm:min-h-[86px] p-1.5 rounded-xl border text-left flex flex-col justify-between transition ${isSel ? "bg-amber-500/10 border-amber-500 ring-1 ring-amber-500/40" : "bg-zinc-950 border-zinc-800/80 hover:border-zinc-600"}">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-[11px] font-mono font-bold ${isToday ? "px-1.5 py-0.5 rounded-md bg-amber-500 text-zinc-950" : "text-zinc-300"}">${d}</span>
+              ${hasExam ? `<span title="Exam: ${escapeHtml(examByDate[iso].subject)}" class="text-[10px]">📝</span>` : ""}
+            </div>
+            <div class="space-y-0.5 w-full mt-1">
+              ${pills}
+              ${lecs.length > 2 ? `<div class="hidden sm:block text-[9px] text-zinc-400 font-mono">+${lecs.length - 2} more</div>` : ""}
+              ${lecs.length ? `<div class="flex sm:hidden items-center gap-0.5 flex-wrap pt-1">${dots}</div>` : ""}
+            </div>
+          </button>`;
+      }
+      grid.innerHTML = cellsHtml;
+      grid.querySelectorAll(".cal-day-btn").forEach(btn => {
+        btn.addEventListener("click", () => { state.lecSelectedDate = btn.dataset.calDate; renderLecturesUI(); });
+      });
+
+      // 3. Selected Day Inspector
+      const selLecs = byDate[state.lecSelectedDate] || [];
+      const selLabelDate = new Date(state.lecSelectedDate + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      $("lecSelectedDateLabel").textContent = selLabelDate;
+      $("lecSelectedCountBadge").textContent = `${selLecs.length} class${selLecs.length === 1 ? "" : "es"}`;
+      $("lecSelectedDayList").innerHTML = selLecs.length
+        ? selLecs.map(l => {
+            const st = getSubjectStyle(l.subject, l.isHoliday);
+            const att = getAttendanceMeta(l.attendance);
+            return `
+              <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded border ${st.badge}">${escapeHtml(l.subject)}</span>
+                    <span class="text-[11px] font-mono text-zinc-400">${escapeHtml(l.time)}</span>
+                  </div>
+                  <div class="text-sm font-bold ${l.isHoliday ? "text-rose-400 italic" : "text-white"} mt-1">${escapeHtml(l.topic)}</div>
+                  <div class="text-xs text-zinc-400 mt-0.5">${escapeHtml(l.faculty)}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                  ${l.isHoliday ? "" : `
+                    <button type="button" data-att-lec="${l.id}" class="att-lec-btn px-2 py-1 rounded-lg text-[10px] font-bold border ${att.cls}">${att.label}</button>
+                    <button type="button" data-pyq-lec="${l.id}" class="pyq-lec-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30">PYQs</button>
+                    <button type="button" data-study-lec="${l.id}" class="study-lec-btn px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30">Study</button>`}
+                  <button type="button" data-del-lec="${l.id}" class="del-lec-btn px-1.5 py-1 text-xs text-zinc-500 hover:text-rose-400">✕</button>
+                </div>
+              </div>`;
+          }).join("")
+        : `<div class="text-xs text-zinc-500 text-center py-4 border border-dashed border-zinc-800 rounded-xl">No lectures on this date.</div>`;
+
+      $("lecSelectedDayList").querySelectorAll(".att-lec-btn").forEach(b => b.addEventListener("click", () => cycleLectureAttendance(b.dataset.attLec)));
+      $("lecSelectedDayList").querySelectorAll(".pyq-lec-btn").forEach(b => b.addEventListener("click", () => {
+        const l = state.lectureSchedule.find(x => x.id === b.dataset.pyqLec);
+        if (l) triggerLecturePYQCrossLink(l);
+      }));
+      $("lecSelectedDayList").querySelectorAll(".study-lec-btn").forEach(btn => btn.addEventListener("click", () => {
+        const l = state.lectureSchedule.find(x => x.id === btn.dataset.studyLec);
+        if (!l) return;
+        state.activeMission = { id: l.id, qid: "", subject: l.subject, topic: l.topic, durationMinutes: 45, deliverable: `Revise lecture topic "${l.topic}" (${l.faculty}) and pass recall test.`, stage: "STUDY" };
+        setTimerDuration(45); saveProfileToRTDB(); switchTab("command");
+      }));
+      $("lecSelectedDayList").querySelectorAll(".del-lec-btn").forEach(btn => btn.addEventListener("click", () => deleteLectureById(btn.dataset.delLec)));
+
+      // 4. Subject-Wise View + Attendance Summary
+      const subjects = [...new Set((state.lectureSchedule || []).map(l => normalizeSubjectName(l.subject)))].sort();
+      $("lecSubPills").innerHTML = ["ALL", ...subjects].map(sub => {
+        const active = state.lecActiveSubject === sub;
+        const cnt = sub === "ALL" ? state.lectureSchedule.length : state.lectureSchedule.filter(x => normalizeSubjectName(x.subject) === sub).length;
+        return `<button type="button" data-lec-sub="${escapeHtml(sub)}" class="lec-sub-pill px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${active ? "bg-amber-500 text-zinc-950" : "bg-zinc-950 text-zinc-400 hover:text-white border border-zinc-800"}">${sub === "ALL" ? `All (${cnt})` : `${escapeHtml(sub)} (${cnt})`}</button>`;
+      }).join("");
+      $("lecSubPills").querySelectorAll(".lec-sub-pill").forEach(btn => btn.addEventListener("click", () => {
+        state.lecActiveSubject = btn.dataset.lecSub;
+        renderLecturesUI();
+      }));
+
+      const q = ($("lecSubSearch")?.value || "").trim().toLowerCase();
+      const filtered = (state.lectureSchedule || []).filter(l => {
+        if (state.lecActiveSubject !== "ALL" && normalizeSubjectName(l.subject) !== state.lecActiveSubject) return false;
+        if (!q) return true;
+        return `${l.date} ${formatDisplayDate(l.date)} ${l.subject} ${l.topic} ${l.faculty} ${l.time} ${l.attendance || ""}`.toLowerCase().includes(q);
+      });
+
+      const presentCnt = filtered.filter(l => !l.isHoliday && l.attendance === "present").length;
+      const absentCnt = filtered.filter(l => !l.isHoliday && l.attendance === "absent").length;
+      const cancelledCnt = filtered.filter(l => !l.isHoliday && l.attendance === "cancelled").length;
+      const markedConducted = presentCnt + absentCnt;
+      const pctEl = $("lecAttPctBadge"), detEl = $("lecAttDetailText");
+      if (pctEl && detEl) {
+        if (markedConducted === 0) {
+          pctEl.textContent = "—";
+          pctEl.className = "font-mono font-black px-2 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800";
+          detEl.textContent = "Tap status pill on any class to mark Present / Absent / Cancelled";
+        } else {
+          const pct = Math.round((presentCnt / markedConducted) * 100);
+          pctEl.textContent = `${pct}%`;
+          pctEl.className = `font-mono font-black px-2 py-0.5 rounded border ${pct >= 75 ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : pct >= 65 ? "bg-amber-500/20 text-amber-300 border-amber-500/40" : "bg-rose-500/20 text-rose-300 border-rose-500/40"}`;
+          detEl.textContent = `${presentCnt} Present • ${absentCnt} Absent${cancelledCnt ? ` • ${cancelledCnt} Cancelled` : ""}`;
+        }
+      }
+
+      const tbody = $("lecSubTableBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-zinc-500">No lectures match your filter.</td></tr>`;
+      } else {
+        let lastMonthKey = "";
+        tbody.innerHTML = filtered.map(l => {
+          const [y, m] = l.date.split("-").map(Number);
+          const mKey = `${y}-${m}`;
+          let headerRow = "";
+          if (mKey !== lastMonthKey) {
+            lastMonthKey = mKey;
+            const mName = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+            headerRow = `<tr class="bg-zinc-950/90"><td colspan="5" class="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-zinc-400">${mName}</td></tr>`;
+          }
+          const st = getSubjectStyle(l.subject, l.isHoliday);
+          const att = getAttendanceMeta(l.attendance);
+          return headerRow + `
+            <tr class="${l.isHoliday ? "bg-rose-950/20 text-rose-300" : "hover:bg-zinc-800/40"}">
+              <td class="p-3 font-mono font-bold whitespace-nowrap">${formatDisplayDate(l.date)}</td>
+              <td class="p-3 text-zinc-400 whitespace-nowrap hidden sm:table-cell">${escapeHtml(l.time)}</td>
+              <td class="p-3">
+                ${state.lecActiveSubject === "ALL" ? `<span class="inline-block mr-1.5 text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${st.badge}">${escapeHtml(st.short)}</span>` : ""}
+                <span class="font-bold ${l.isHoliday ? "italic text-rose-400" : "text-white"}">${escapeHtml(l.topic)}</span>
+                <div class="md:hidden text-[10px] text-zinc-400 mt-0.5">${escapeHtml(l.faculty)}</div>
+              </td>
+              <td class="p-3 text-zinc-400 hidden md:table-cell">${escapeHtml(l.faculty)}</td>
+              <td class="p-3 whitespace-nowrap text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  ${l.isHoliday ? "" : `<button type="button" data-row-att="${l.id}" class="row-att-btn px-2 py-0.5 rounded text-[10px] font-bold border ${att.cls}">${att.short}</button>`}
+                  <button type="button" data-del-lec-row="${l.id}" class="del-lec-row text-zinc-600 hover:text-rose-400 font-bold px-1">✕</button>
+                </div>
+              </td>
+            </tr>`;
+        }).join("");
+        tbody.querySelectorAll(".row-att-btn").forEach(b => b.addEventListener("click", () => cycleLectureAttendance(b.dataset.rowAtt)));
+        tbody.querySelectorAll(".del-lec-row").forEach(b => b.addEventListener("click", () => deleteLectureById(b.dataset.delLecRow)));
+      }
+    }
+
+    // --- MULTI-FORMAT ATTACHMENT HANDLER (PDF + IMAGE + DOCX) ---
+    function clearPendingFile() {
+      state.pendingFile = null;
+      if ($("chatFileInput")) $("chatFileInput").value = "";
+      if ($("fileAttachmentBar")) $("fileAttachmentBar").classList.add("hidden");
+      if (el.chatInput) el.chatInput.placeholder = DEFAULT_CHAT_PLACEHOLDER;
+    }
+
+    function openFilePicker() {
+      if (window.innerWidth < 1024) switchTab("mentor");
+      $("chatFileInput")?.click();
+    }
+
+    function compressImageToBase64(file, maxDim = 2048, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve({ base64: dataUrl.split(",")[1] || "", mimeType: "image/jpeg" });
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not decode image.")); };
+        img.src = url;
+      });
+    }
+
+    function htmlTableToReadableText(htmlStr) {
+      const doc = new DOMParser().parseFromString(htmlStr, "text/html");
+      const out = [];
+      doc.body.childNodes.forEach(node => {
+        if (node.nodeName === "TABLE") {
+          node.querySelectorAll("tr").forEach(tr => {
+            const cells = [...tr.querySelectorAll("th,td")].map(td => td.textContent.replace(/\s+/g, " ").trim());
+            if (cells.some(Boolean)) out.push(cells.join(" | "));
+          });
+          out.push("");
+        } else {
+          const t = (node.textContent || "").replace(/\s+/g, " ").trim();
+          if (t) out.push(t);
+        }
+      });
+      return out.join("\n").trim();
+    }
+
+    async function handleFileSelected(file) {
+      if (!file) return;
+      const lower = (file.name || "").toLowerCase();
+      const isPdf = file.type === "application/pdf" || lower.endsWith(".pdf");
+      const isImg = (file.type || "").startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp)$/.test(lower);
+      const isDocx = lower.endsWith(".docx") || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+      if (!isPdf && !isImg && !isDocx) {
+        showToast("Supported formats: PDF, Image (JPG/PNG/WEBP), or DOCX.", "error");
+        return clearPendingFile();
+      }
+      if ((isPdf || isImg) && file.size > 10 * 1024 * 1024) {
+        showToast("PDF/Image too large (max 10 MB).", "error");
+        return clearPendingFile();
+      }
+      if (isDocx && file.size > 15 * 1024 * 1024) {
+        showToast("DOCX too large (max 15 MB).", "error");
+        return clearPendingFile();
+      }
+
+      try {
+        if (isDocx) {
+          if (!window.mammoth) throw new Error("DOCX parser (Mammoth.js) still loading — check internet & retry.");
+          const buf = await file.arrayBuffer();
+          const res = await window.mammoth.convertToHtml({ arrayBuffer: buf });
+          let extracted = htmlTableToReadableText(res.value || "");
+          if (!extracted) {
+            const rawRes = await window.mammoth.extractRawText({ arrayBuffer: buf });
+            extracted = (rawRes.value || "").trim();
+          }
+          if (!extracted) throw new Error("No readable text found inside this DOCX.");
+          state.pendingFile = {
+            kind: "docx", kindLabel: "DOCX", icon: "📝",
+            name: file.name, size: file.size, extractedText: extracted.slice(0, 60000)
+          };
+        } else if (isImg) {
+          let payload;
+          if (file.size > 3 * 1024 * 1024) {
+            payload = await compressImageToBase64(file);
+          } else {
+            const base64 = await new Promise((res, rej) => {
+              const r = new FileReader();
+              r.onload = () => res(String(r.result || "").split(",")[1] || "");
+              r.onerror = () => rej(new Error("Failed to read image."));
+              r.readAsDataURL(file);
+            });
+            payload = { base64, mimeType: file.type || "image/jpeg" };
+          }
+          state.pendingFile = {
+            kind: "image", kindLabel: "IMAGE", icon: "🖼️",
+            name: file.name, size: file.size, base64: payload.base64, mimeType: payload.mimeType
+          };
+        } else {
+          const base64 = await new Promise((res, rej) => {
+            const r = new FileReader();
+            r.onload = () => res(String(r.result || "").split(",")[1] || "");
+            r.onerror = () => rej(new Error("Failed to read PDF."));
+            r.readAsDataURL(file);
+          });
+          state.pendingFile = {
+            kind: "pdf", kindLabel: "PDF", icon: "📄",
+            name: file.name, size: file.size, base64, mimeType: "application/pdf"
+          };
+        }
+
+        $("fileAttachmentIcon").textContent = state.pendingFile.icon;
+        $("fileAttachmentName").textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+        $("fileAttachmentBar").classList.remove("hidden");
+        el.chatInput.placeholder = "Press Send to read schedule & preview calendar updates...";
+        el.chatInput.focus();
+        showToast(`${state.pendingFile.kindLabel} attached! Press Send to extract schedule.`, "info");
+      } catch (err) {
+        showToast(err.message || "Could not process file.", "error");
+        clearPendingFile();
+      }
+    }
+
+    // Event Bindings for Lectures, Attendance, Confirm-Save & Multi-Format File Upload
+    $("openLecturesTabBtn")?.addEventListener("click", () => switchTab("lectures"));
+    $("cmdUploadFileBtn")?.addEventListener("click", openFilePicker);
+    $("lecQuickUploadBtn")?.addEventListener("click", openFilePicker);
+    $("fileUploadBtn")?.addEventListener("click", () => $("chatFileInput")?.click());
+    $("fileRemoveBtn")?.addEventListener("click", clearPendingFile);
+    $("chatFileInput")?.addEventListener("change", (e) => handleFileSelected(e.target.files?.[0]));
+
+    $("confirmScheduleApplyBtn")?.addEventListener("click", async () => {
+      if (!state.pendingScheduleImport) return;
+      const { action, items } = state.pendingScheduleImport;
+      clearPendingScheduleImport();
+      const count = await applyLectureUpdates(action, items);
+      showToast(`Saved ${count} lecture${count === 1 ? "" : "s"} to Calendar & Firebase!`, "success");
+      switchTab("lectures");
+    });
+    $("discardScheduleApplyBtn")?.addEventListener("click", () => {
+      clearPendingScheduleImport();
+      showToast("Extracted schedule update discarded.", "info");
+    });
+
+    $("lecViewCalendarBtn")?.addEventListener("click", () => {
+      state.lecViewMode = "calendar";
+      $("lecCalendarPanel").classList.remove("hidden");
+      $("lecSubjectPanel").classList.add("hidden");
+      $("lecViewCalendarBtn").className = "px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-zinc-950 transition";
+      $("lecViewSubjectBtn").className = "px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition";
+    });
+    $("lecViewSubjectBtn")?.addEventListener("click", () => {
+      state.lecViewMode = "subject";
+      $("lecCalendarPanel").classList.add("hidden");
+      $("lecSubjectPanel").classList.remove("hidden");
+      $("lecViewSubjectBtn").className = "px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-zinc-950 transition";
+      $("lecViewCalendarBtn").className = "px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition";
+    });
+
+    $("lecCalPrevBtn")?.addEventListener("click", () => {
+      if (--state.lecCalMonth < 0) { state.lecCalMonth = 11; state.lecCalYear--; }
+      renderLecturesUI();
+    });
+    $("lecCalNextBtn")?.addEventListener("click", () => {
+      if (++state.lecCalMonth > 11) { state.lecCalMonth = 0; state.lecCalYear++; }
+      renderLecturesUI();
+    });
+    $("lecCalTodayBtn")?.addEventListener("click", () => {
+      const now = new Date();
+      state.lecCalYear = now.getFullYear();
+      state.lecCalMonth = now.getMonth();
+      state.lecSelectedDate = getTodayDateStr();
+      renderLecturesUI();
+    });
+    $("lecSubSearch")?.addEventListener("input", renderLecturesUI);
+    $("lecToggleAddBtn")?.addEventListener("click", () => $("addLectureForm")?.classList.toggle("hidden"));
+    $("addLectureForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await applyLectureUpdates("upsert", [{
+        subject: $("lecInSubject").value,
+        date: $("lecInDate").value,
+        time: $("lecInTime").value,
+        topic: $("lecInTopic").value,
+        faculty: $("lecInFaculty").value
+      }]);
+      $("lecInTopic").value = "";
+      $("addLectureForm").classList.add("hidden");
+      showToast("Lecture added to schedule!", "success");
+    });
+
+    if (!state.lectureSchedule.length) {
+      state.lectureSchedule = buildDefaultLectureSchedule();
+      sortLectureScheduleInPlace();
+    }
+    restorePersistedTimer();
+    renderLecturesUI();
 
     switchTab("command");
     appendChat("model", "**APEX MENTOR READY.** Tap **Sync PYQs** to pull Profs + MedPYQ, **📥 Export .TXT / + Solutions** to download (auto-splits >1 MB), and **⚙️ Settings** to configure your **Cassio Cruz / Gemini Studio** voice.", "ORDER");
